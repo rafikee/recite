@@ -53,7 +53,7 @@ function addTester(d, name, pass, admin = 0) {
   return d.prepare("INSERT INTO testers (name, salt, hash, is_admin, created_at) VALUES (?,?,?,?,?)").run(name, salt, hashOf(pass, salt), admin, now()).lastInsertRowid;
 }
 function findTester(d, pass) {
-  if (clean(pass).length < 6) return null;
+  if (clean(pass).length < 3) return null;
   for (const t of d.prepare("SELECT * FROM testers WHERE revoked_at IS NULL").all()) {
     const a = Buffer.from(hashOf(pass, t.salt)), b = Buffer.from(t.hash);
     if (a.length === b.length && timingSafeEqual(a, b)) return t;

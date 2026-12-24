@@ -15,6 +15,7 @@ t0 = time.time()
 MODEL = os.environ.get("MUAALEM_MODEL", os.path.expanduser("~/recite-checker/muaalem-float16"))
 DEVICE = os.environ.get("MUAALEM_DEVICE", "mps")
 DTYPE = os.environ.get("MUAALEM_DTYPE", "float16")
+MARGIN = float(os.environ.get("RECITE_MARGIN", "5"))
 
 out = os.fdopen(os.dup(1), "w")          # replies go here
 sys.stdout = sys.stderr                  # anything a library prints goes to the log, not into the protocol
@@ -92,6 +93,12 @@ def owners(words):
                 alone, n = phon([words[w]]), 0
                 while n < min(len(alone), len(rest) - 1) and alone[n] == rest[n]:
                     n += 1
+                while n < len(rest) - 1 and rest[n] in "\u064e\u064f\u0650\u06ba":   # its closing vowel and tanween nasal
+                    n += 1
+                k = rest.find("\u06ba", n, n + 3)     # a tanween nasal just ahead: the word runs to the end of it
+                while k >= 0 and k < len(rest) - 1 and rest[k] == "\u06ba":
+                    k += 1
+                    n = k
                 n = max(n, 1)
                 own += [w] * n
                 rest = rest[n:]
@@ -157,7 +164,20 @@ def check(req):
         if best is None or d < best[0]:
             best = (d, name, pre, e)
     best, opening, pre, stops = best
-    allw, n0 = pre + ws, len(pre)
+    n0 = len(pre)
+
+    # Stopping before the end is not a mistake. Find the last word that was said: the shortest passage that
+    # explains the heard sounds clearly better than the whole one does. Everything after it is left unchecked.
+    said, cut = len(ws), best
+    for n in range(len(ws) - 1, 0, -1):
+        d = edits(key(text_for(pre + ws[:n], {s for s in stops if s < n0 + n})[0]), key(heard))
+        if d + 2 <= cut:
+            said, cut = n, d
+    stopped_early = None
+    if said < len(ws):
+        stopped_early = {"ayah": ref[said][0], "word": ref[said][1]}
+        best, stops = cut, {s for s in stops if s < n0 + said}
+    allw = pre + ws[:said]
 
     for w in range(1, len(allw)):          # allow a stop after any word, if it explains the sounds better
         if w not in stops and (d := edits(key(text_for(allw, stops | {w})[0]), key(heard))) < best:
@@ -176,30 +196,33 @@ def check(req):
         idx = sorted({rown[q] for q in range(i, j)}) if j > i else [rown[min(i, len(rown) - 1)]]
         return [{"ayah": ref[q - n0][0], "word": ref[q - n0][1]} for q in idx if q >= n0]
 
-    findings, stopped_early = [], None
+    findings, scored = [], []
     ops = difflib.SequenceMatcher(None, x, y, autojunk=False).get_opcodes()
-    heard_for = {}                         # the heard sounds lined up against each word
     for op, i, j, k, l in ops:
         if op == "equal":
-            for q in range(j - i):
-                heard_for.setdefault(rown[i + q], []).append(H[k + q][0])
-        else:
-            for q in sorted({rown[q] for q in range(i, j)} or {rown[min(i, len(rown) - 1)]})[:1]:
-                heard_for.setdefault(q, []).extend(h[0] for h in H[k:l])
-    for op, i, j, k, l in ops:
-        if op == "equal":
+            scored.append((i, j, k, l, None))
             continue
-        if j == len(x) and (j - i) - (l - k) > 4:
-            stopped_early = where(i, i + 1)[:1] or None
+        if j == len(x) and (j - i) - (l - k) > 4:      # trailed off inside the last stretch
+            stopped_early = stopped_early or (where(i, i + 1)[:1] or [None])[0]
+            scored.append((i, j, k, l, None))
             continue
         g = full - ll(lp, "".join(H[:k] + R[i:j] + H[l:]))
+        scored.append((i, j, k, l, g))
         words = where(i, j)
         findings.append({
             "expected": "".join(x[i:j]), "heard": "".join(y[k:l]),
             "context": "".join(x[max(0, i - 7):j + 5]), "margin": round(g, 1),
             "words": words, "inOpening": not words,
         })
-    for fnd in findings:                   # what each marked word sounded like as a whole
+    heard_for = {}                         # each word as it was heard, counting only the differences that are reported
+    for i, j, k, l, g in scored:
+        if g is None or g < MARGIN:
+            for q in range(i, j):
+                heard_for.setdefault(rown[q], []).append(x[q])
+        else:
+            first = rown[i] if j > i else rown[min(i, len(rown) - 1)]
+            heard_for.setdefault(first, []).extend(y[k:l])
+    for fnd in findings:
         for w in fnd["words"]:
             q = n0 + ref.index((w["ayah"], w["word"]))
             w["heardWord"] = "".join(heard_for.get(q, []))
@@ -208,7 +231,7 @@ def check(req):
     return {
         "ayahs": ayahs, "opening": opening,
         "stops": [{"ayah": ref[s - 1 - n0][0], "word": ref[s - 1 - n0][1]} for s in sorted(stops) if s - 1 >= n0],
-        "stoppedEarly": stopped_early[0] if stopped_early else None,
+        "stoppedEarly": stopped_early,
         "findings": findings, "heard": heard,
         "audioSeconds": round(len(audio) / 16000, 2), "modelSeconds": round(tm, 2), "seconds": round(time.time() - t, 2),
     }

@@ -28,6 +28,8 @@ const STR = {
     hintClean: "If you did make a mistake, tap that word to report it. Then press Done scoring.",
     done: "Done scoring", scoredDone: "Scored ✓", scoreMore: (n) => `Score ${n} more word${n > 1 ? "s" : ""}`,
     del: "Delete recording", delAgain: "Tap again to delete", close: "Close",
+    later: "Finish later", backHome: "Back to recordings", scoreNext: (n) => `Score next word (${n} left)`,
+    timeLeft: (t) => `${t} left, then it stops by itself`,
     kMissed: "Missed word", kAdded: "Extra word said here", kWord: "Wrong word", kTashkil: "Wrong tashkil", kSound: "Wrong letter or sound",
     youReported: "You reported a mistake here", notMarked: "Not marked", expected: "Should sound like", heard: "Sounded like", notHeard: "This word was not heard.",
     right: "Right", rightSub: "I made this mistake", falseAlarm: "False alarm", falseSub: "I said it correctly",
@@ -71,6 +73,8 @@ const STR = {
     hintClean: "إن كنت أخطأت في كلمة فاضغط عليها للإبلاغ عنها، ثم اضغط «انتهيت من التقييم».",
     done: "انتهيت من التقييم", scoredDone: "تم التقييم ✓", scoreMore: (n) => (n === 1 ? "بقيت كلمة واحدة للتقييم" : n === 2 ? "بقيت كلمتان للتقييم" : `بقيت ${n} كلمات للتقييم`),
     del: "حذف التسجيل", delAgain: "اضغط مرة أخرى للحذف", close: "إغلاق",
+    later: "أكمل لاحقاً", backHome: "العودة إلى التسجيلات", scoreNext: (n) => `قيّم الكلمة التالية (بقي ${n})`,
+    timeLeft: (t) => `بقي ${t} ثم يتوقف التسجيل تلقائياً`,
     kMissed: "كلمة ساقطة", kAdded: "كلمة زائدة هنا", kWord: "كلمة خاطئة", kTashkil: "خطأ في التشكيل", kSound: "خطأ في حرف أو صوت",
     youReported: "أبلغتَ عن خطأ هنا", notMarked: "غير معلَّمة", expected: "الصواب", heard: "المسموع", notHeard: "لم تُسمع هذه الكلمة.",
     right: "صحيح", rightSub: "أخطأتُ فعلاً", falseAlarm: "تنبيه خاطئ", falseSub: "قرأتها صحيحة",
@@ -105,7 +109,7 @@ let lang = localStorage.getItem("lang") === "ar" ? "ar" : "en";
 const T = () => STR[lang];
 const STATIC = { "#lang": "switchTo", "#nav-admin": "results", "#nav-about": "about", "#v-login h1": "loginTitle", "label[for=passcode]": "passcode",
   "#login-form button": "understand", "label[for=surah]": "surah", "label[for=from]": "from", "label[for=to]": "to", "#redo": "again", "#check": "check",
-  "#history-wrap h2": "yours", "#sheet-close": "close", "#v-admin h1": "adminTitle", "#admin-hint": "adminHint", "#h-testers": "testers",
+  "#history-wrap h2": "yours", "#sheet-close": "close", "#later": "later", "#v-admin h1": "adminTitle", "#admin-hint": "adminHint", "#h-testers": "testers",
   "#h-recent": "allRecordings", "#tester-form button": "makePasscode", "#v-about h1": "aboutTitle", "#h-credits": "credits", "#logout": "signOut",
   "#preview-start dt": "starts", "#preview-end dt": "ends" };
 function applyLang() {
@@ -225,6 +229,7 @@ function setRec(state) {
   $("history-wrap").hidden = state !== "idle" || !$("history").children.length;
   $("engine-status").hidden = state === "recording";
   $("timer").hidden = $("reciting-label").hidden = state !== "recording";
+  if (state !== "recording") { $("time-left").hidden = true; $("timer").classList.remove("low"); }
   $("record").hidden = state === "review" || state === "checking";
   $("record-label").textContent = state === "recording" ? T().stop : T().start;
   $("review").hidden = state !== "review";
@@ -262,6 +267,10 @@ async function startRecording() {
   tick = setInterval(() => {
     const s = (Date.now() - startedAt) / 1000;
     $("timer").textContent = clock(s);
+    const left = MAX_SECONDS - s;
+    $("timer").classList.toggle("low", left <= 30);
+    $("time-left").hidden = left > 60;
+    if (left <= 60) $("time-left").textContent = T().timeLeft(clock(Math.max(0, left)));
     if (s >= MAX_SECONDS) stopRecording();
   }, 250);
   setRec("recording");
@@ -326,7 +335,7 @@ function openResult(r) {
   $("result-meta").textContent = `${r.tester && !r.mine ? r.tester + " · " : ""}${when(r.createdAt)} · ${T().recorded(clock(r.result.timing?.audioSeconds ?? 0))}`;
   const audio = $("result-audio");
   audio.hidden = false; audio.src = r.localAudio ?? `/api/recordings/${r.id}/audio`;
-  $("delete").hidden = $("scored").hidden = !r.mine;
+  $("delete").parentElement.hidden = !r.mine;
   say("result-error");
   draw();
 }
@@ -352,8 +361,10 @@ function draw() {
   if (stop) bits.push(T().stoppedEarly);
   if (r.mine) bits.push(r.scoredAt ? T().hintScored : n ? T().hintMarks : T().hintClean);
   $("result-hint").textContent = bits.join(" ");
-  $("scored").disabled = left > 0;
-  $("scored").textContent = r.scoredAt ? T().scoredDone : left ? T().scoreMore(left) : T().done;
+  // The bar at the bottom always offers a way out: score the next word, finish, or leave it for later.
+  const open = r.mine && !r.scoredAt;
+  $("later").hidden = !open;
+  $("scored").textContent = !open ? T().backHome : left ? T().scoreNext(left) : T().done;
 }
 function openSheet(ayah, word, text) {
   const r = current, k = key(ayah, word), mark = r.marks.get(k), v = r.fb.get(k);
@@ -390,7 +401,11 @@ async function setVerdict(ayah, word, text, verdict) {
   }
   openSheet(ayah, word, text);
 }
+$("later").onclick = () => show(me?.admin && !current.mine ? "admin" : "home");
 $("scored").onclick = async () => {
+  if (!current.mine || current.scoredAt) return show(current.mine ? "home" : "admin");
+  const next = [...current.marks.values()].find((m) => !current.fb.has(key(m.ayah, m.word)));
+  if (next) return openSheet(next.ayah, next.word, next.text);
   try { await post(`/api/recordings/${current.id}/scored`, { done: true }); current.scoredAt = new Date().toISOString(); show("home"); }
   catch (err) { say("result-error", err.message); }
 };

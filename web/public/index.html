@@ -61,6 +61,7 @@
     <div class="recorder" id="recorder" data-state="idle">
       <p class="status" id="engine-status"></p>
       <p class="timer" id="timer" hidden>0:00</p>
+      <p class="left" id="time-left" hidden></p>
       <p class="reciting" id="reciting-label" hidden></p>
       <button class="record" id="record" type="button"><span class="dot" aria-hidden="true"></span><span id="record-label">Start reciting</span></button>
       <div id="review" hidden>
@@ -91,11 +92,14 @@
     <div class="mushaf" id="mushaf" lang="ar" dir="rtl"></div>
     <p class="hint" id="result-hint"></p>
     <audio id="result-audio" controls preload="none" hidden></audio>
-    <div class="row" id="result-actions">
-      <button class="ghost danger" id="delete" type="button">Delete recording</button>
-      <button class="primary" id="scored" type="button">Done scoring</button>
-    </div>
     <p class="error" id="result-error" role="alert" hidden></p>
+    <p class="delete-wrap"><button class="linkish danger" id="delete" type="button">Delete recording</button></p>
+    <div class="finish" id="finish">
+      <div class="finish-body">
+        <button class="ghost" id="later" type="button">Finish later</button>
+        <button class="primary" id="scored" type="button">Done scoring</button>
+      </div>
+    </div>
 
     <div class="sheet" id="sheet" hidden>
       <div class="sheet-body">

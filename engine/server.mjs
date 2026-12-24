@@ -68,7 +68,7 @@ function startMuaalem() {
   if (child) return child.ready;
   const proc = spawn(path.join(MODELS, "venv/bin/python"), ["-u", path.join(here, "muaalem_worker.py")], {
     stdio: ["pipe", "pipe", "inherit"],
-    env: { ...process.env, MUAALEM_MODEL: env("MUAALEM_MODEL", path.join(MODELS, "muaalem-float16")), PYTHONWARNINGS: "ignore" },
+    env: { ...process.env, MUAALEM_MODEL: env("MUAALEM_MODEL", path.join(MODELS, "muaalem-float16")), PYTHONWARNINGS: "ignore", RECITE_MARGIN: String(MARGIN) },
   });
   const me = { proc, state: "loading", ready: null, since: Date.now() };
   me.ready = new Promise((ok, fail) => { me.ok = ok; me.fail = fail; });
@@ -136,6 +136,12 @@ function combine(passage, t, m) {
     const note = { source: "muaalem", kind: "sound", expected: f.expected, heard: f.heard, margin: f.margin, context: f.context };
     if (f.margin >= MARGIN && f.words.length) for (const w of f.words) mark(w.ayah, w.word, { ...note, expectedWord: w.expectedWord, heardWord: w.heardWord });
     else ignored.push({ ...note, words: f.words.map(({ ayah, word }) => ({ ayah, word })), why: f.inOpening ? "in the opening, not the passage" : `margin under ${MARGIN}` });
+  }
+  const order = new Map(m.ayahs.flatMap((a) => a.words.map((_, i) => `${a.ayah}:${i + 1}`)).map((k, i) => [k, i]));
+  const end = m.stoppedEarly ? order.get(`${m.stoppedEarly.ayah}:${m.stoppedEarly.word}`) : Infinity;
+  for (const [k, x] of marks) if (order.get(k) >= end) {      // nothing after the place they stopped is a mistake
+    marks.delete(k);
+    for (const n of x.notes) ignored.push({ ...n, ayah: x.ayah, word: x.word, why: "after the reciter stopped" });
   }
   const text = new Map(m.ayahs.flatMap((a) => a.words.map((w, i) => [`${a.ayah}:${i + 1}`, w])));
   const mistakes = [...marks.values()].sort((a, b) => a.ayah - b.ayah || a.word - b.word).map((x) => {

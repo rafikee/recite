@@ -105,8 +105,17 @@ button.small { min-height: 40px; font-weight: 500; color: var(--muted); width: 1
 .end { color: var(--accent); font-size: 0.8em; padding: 0 4px; user-select: none; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13.5px; color: var(--muted); margin: 10px 2px 0; }
 .legend i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-inline-end: 5px; }
-#result-actions { margin-top: 20px; }
-#result-actions .ghost { flex: 0 0 auto; }
+.delete-wrap { text-align: center; margin: 26px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.linkish { background: none; border: 0; padding: 10px 14px; font-size: 15px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.linkish.danger { color: var(--wrong); }
+.finish { position: fixed; inset: auto 0 0 0; z-index: 4; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid var(--line); }
+.finish-body { max-width: 652px; margin: 0 auto; display: flex; gap: 10px; }
+.finish-body .ghost { flex: 0 0 auto; background: var(--surface); }
+.finish-body .primary { flex: 1; }
+#v-result { padding-bottom: 96px; }
+body.sheet-open .finish { display: none; }
+.timer.low { color: var(--wrong); }
+.left { color: var(--wrong); font-weight: 600; margin: 2px 0 0; }
 
 .sheet { position: fixed; inset: auto 0 0 0; z-index: 5; padding: 0 10px calc(10px + env(safe-area-inset-bottom)); pointer-events: none; }
 .sheet-body { pointer-events: auto; max-width: 660px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px 10px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.22); }
