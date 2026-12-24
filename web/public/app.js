@@ -290,7 +290,10 @@ async function startRecording() {
   say("home-error");
   fixPicker();
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return say("home-error", T().noRecorder);
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
+  // The phone's own voice clean-up is off by default so the checker hears the raw microphone. On an iPhone that also
+  // makes the recording very quiet. Opening the page with ?mic=voice turns the clean-up on, to compare the two.
+  const voice = new URLSearchParams(location.search).get("mic") === "voice";
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: voice, noiseSuppression: voice, autoGainControl: true } }); }
   catch { return say("home-error", T().micBlocked); }
   const type = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported(t));
   rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 96000 } : {});

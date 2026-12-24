@@ -5,7 +5,7 @@ import { createTilawa, readWav } from "@tilawa/core/node";
 import { execFile, spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile, readdir } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile, readdir, rename } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
@@ -195,7 +195,27 @@ const authed = (req) => {
   return got.length === want.length && timingSafeEqual(got, want);
 };
 const okId = (s) => typeof s === "string" && /^[A-Za-z0-9_-]{6,64}$/.test(s);
-async function findRecording(id) { return (await readdir(REC)).find((f) => f.startsWith(id + ".") && !f.endsWith(".json")); }
+async function findRecording(id) { return (await readdir(REC)).find((f) => f.startsWith(id + ".") && !f.endsWith(".json") && !f.endsWith(PLAY)); }
+
+// What people listen to is a copy brought up to a normal speaking level with the low rumble and steady hiss turned down.
+// Phones record very quietly here (around -52 dB on the owner's iPhone), which nobody can hear back. The check always
+// reads the untouched original; this copy is only for ears, and it is made the first time someone plays the recording.
+const PLAY = ".play.m4a";
+async function playCopy(id, original) {
+  const out = path.join(REC, id + PLAY);
+  try { await stat(out); return out; } catch {}
+  const src = path.join(REC, original);
+  const { stderr } = await run(FFMPEG, ["-hide_banner", "-nostats", "-i", src, "-vn", "-af", "volumedetect", "-f", "null", "-"]);
+  const mean = Number(/mean_volume: (-?[\d.]+) dB/.exec(stderr)?.[1] ?? -24);
+  const gain = Math.max(0, Math.min(45, -24 - mean));
+  const tmp = path.join(REC, `.tmp-${randomBytes(6).toString("hex")}.m4a`);
+  try {
+    await run(FFMPEG, ["-y", "-v", "error", "-i", src, "-vn", "-ac", "1", "-af", `highpass=f=80,afftdn=nr=10,volume=${gain.toFixed(1)}dB,alimiter=limit=0.8`,
+      "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", tmp]);
+    await rename(tmp, out);
+  } catch (e) { await rm(tmp, { force: true }); throw e; }
+  return out;
+}
 const status = () => ({ ok: true, busy, waiting: Math.max(0, queued - (busy ? 1 : 0)), tilawa: "loaded", muaalem: child?.state ?? "unloaded",
   uptimeSeconds: Math.round(process.uptime()), rssMB: Math.round(process.memoryUsage.rss() / 1e6) });
 
@@ -235,14 +255,18 @@ const server = createServer(async (req, res) => {
       const f = await findRecording(rec[1]);
       if (req.method === "DELETE") {
         if (f) await rm(path.join(REC, f), { force: true });
+        await rm(path.join(REC, rec[1] + PLAY), { force: true });
         await rm(path.join(REC, `${rec[1]}.json`), { force: true });
         log(`deleted ${rec[1]}`);
         return send(res, 200, { deleted: Boolean(f) });
       }
       if (req.method === "GET") {
         if (!f) return send(res, 404, { error: "not found" });
-        const p = path.join(REC, f);
-        res.writeHead(200, { "content-type": MIME[f.split(".").pop()] ?? "application/octet-stream", "content-length": (await stat(p)).size });
+        let p = path.join(REC, f), type = MIME[f.split(".").pop()] ?? "application/octet-stream";
+        if (url.searchParams.get("original") !== "1") {
+          try { p = await playCopy(rec[1], f); type = "audio/mp4"; } catch (e) { log("play copy failed", rec[1], String(e.stderr ?? e).slice(0, 200)); }
+        }
+        res.writeHead(200, { "content-type": type, "content-length": (await stat(p)).size });
         return createReadStream(p).pipe(res);
       }
     }

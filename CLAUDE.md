@@ -87,6 +87,16 @@ sign in, picker, record (feed a clip from `~/recite-checker/clips` through a stu
 microphone hangs on this machine), check, each card, finish later, done scoring, delete, About, Results. Check
 rendering in WebKit too, since the testers are on iPhones.
 
+**Playback is a separate, louder copy.** The owner's iPhone records at about -52 dB mean (peaks near -30), 25 to 30 dB
+under a normal recording, because the page turns the phone's voice processing off and iOS then applies no gain. The
+engine makes `<id>.play.m4a` the first time a recording is played (rumble and hiss turned down, brought to about -24 dB,
+limited) and serves that; `?original=1` on the engine's `/recordings/<id>` gives the untouched file, which is what the
+check always reads. Level does not matter to the check: eight quiet recordings re-checked 27 to 37 dB louder on
+2026-12-24 gave the same marks on six and one extra mark on two fast ones, and adding noise reduction before the check
+made the fast ones worse (7 marks became 10), so **do not clean audio before checking**. `?mic=voice` on the page turns
+the phone's echo cancellation and noise suppression on for one visit, to compare; the default stays raw until that
+comparison has been made on a real iPhone. The listen-before-sending preview still plays the raw quiet recording.
+
 ## Privacy
 
 This repo and its image are public. Recordings, passcodes, tokens and models stay out of both. Nobody but the
