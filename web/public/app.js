@@ -10,8 +10,8 @@ const STR = {
     loginTitle: "Recite from memory, then see which words to look at again.", passcode: "Your passcode",
     notice1: "<strong>Before you start.</strong> The results come from AI models and can be wrong in both directions. This is a practice aid, not a replacement for a teacher.",
     notice2: "Your recordings are saved for this test so the checker can be measured, and all of them are deleted when the test ends. You can delete any of yours at any time.",
-    understand: "I understand, continue", surah: "Surah", from: "From ayah", to: "To ayah", starts: "Starts", ends: "Ends",
-    pickerHint: (s) => `${s.en} has ${s.ayahs} ayahs. Recordings can be up to ${MAX_SECONDS / 60} minutes.`,
+    understand: "I understand, continue", surah: "Surah", from: "From ayah", to: "To ayah", starts: "Starts with", ends: "Ends with",
+    pickerHint: (s) => `${s.ayahs} ayahs · up to ${MAX_SECONDS / 60} minutes of recording`, homeTitle: "What will you recite?",
     start: "Start reciting", stop: "Stop", again: "Record again", check: "Check it", checking: "Checking…",
     slow: "Still checking. The checker was asleep, or the recording is long.", yours: "Your recordings",
     reciting: (p) => `Reciting ${p} from memory`,
@@ -63,8 +63,8 @@ const STR = {
     loginTitle: "اقرأ من حفظك، ثم انظر أيّ الكلمات تحتاج إلى مراجعة.", passcode: "رمز الدخول",
     notice1: "<strong>قبل أن تبدأ.</strong> النتائج تصدر عن نماذج ذكاء اصطناعي وقد تخطئ في الاتجاهين. هذه وسيلة للتدرّب وليست بديلاً عن المعلّم.",
     notice2: "تُحفظ تسجيلاتك خلال هذه التجربة لقياس دقة المدقّق، وتُحذف كلها عند انتهائها. ويمكنك حذف أيّ تسجيل لك في أيّ وقت.",
-    understand: "فهمت، تابع", surah: "السورة", from: "من الآية", to: "إلى الآية", starts: "البداية", ends: "النهاية",
-    pickerHint: (s) => `سورة ${s.ar} ${num(s.ayahs)} آية. مدة التسجيل حتى ${num(MAX_SECONDS / 60)} دقائق.`,
+    understand: "فهمت، تابع", surah: "السورة", from: "من الآية", to: "إلى الآية", starts: "تبدأ بـ", ends: "تنتهي بـ",
+    pickerHint: (s) => `عدد آياتها ${num(s.ayahs)} · التسجيل حتى ${num(MAX_SECONDS / 60)} دقائق`, homeTitle: "ماذا ستقرأ؟",
     start: "ابدأ التلاوة", stop: "إيقاف", again: "أعد التسجيل", check: "دقّق التلاوة", checking: "جارٍ التدقيق…",
     slow: "ما زال التدقيق جارياً. كان المدقّق نائماً أو أن التسجيل طويل.", yours: "تسجيلاتك",
     reciting: (p) => `تلاوة ${p} من الحفظ`,
@@ -127,7 +127,7 @@ const STATIC = { "#lang": "switchTo", "#nav-admin": "results", "#nav-about": "ab
   "#login-form button": "understand", "label[for=surah]": "surah", "label[for=from]": "from", "label[for=to]": "to", "#redo": "again", "#check": "check",
   "#history-wrap h2": "yours", "#sheet-close": "close", "#later": "later", "#v-admin h1": "adminTitle", "#admin-hint": "adminHint", "#h-testers": "testers",
   "#h-recent": "allRecordings", "#tester-form button": "makePasscode", "#v-about h1": "aboutTitle", "#h-credits": "credits", "#logout": "signOut",
-  "#preview-start dt": "starts", "#preview-end dt": "ends" };
+  "#home-title": "homeTitle", "#preview-start dt": "starts", "#preview-end dt": "ends" };
 function applyLang() {
   document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   const t = T();
@@ -192,7 +192,7 @@ $("logout").onclick = async () => { await post("/api/logout").catch(() => {}); m
 function fillPicker(keepChoice) {
   const sel = $("surah");
   const keep = keepChoice && sel.value ? passage() : null;
-  sel.replaceChildren(...surahs.map((s) => el("option", { value: s.n, textContent: lang === "ar" ? `${num(s.n)}. ${s.ar}` : `${s.n}. ${s.en}  ${s.ar}` })));
+  sel.replaceChildren(...surahs.map((s) => el("option", { value: s.n, textContent: lang === "ar" ? s.ar : s.en })));
   let saved = keep; if (!saved) { try { saved = JSON.parse(localStorage.getItem("passage") || "null"); } catch { saved = null; } }
   if (saved && surahs[saved.surah - 1]) { sel.value = saved.surah; $("from").value = saved.from; $("to").value = saved.to; }
   else { sel.value = 67; $("from").value = 1; $("to").value = 2; }

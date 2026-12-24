@@ -40,7 +40,10 @@ curl -s -H "Authorization: Bearer $(cat ~/recite-data/engine-token)" http://<min
 ## Rules of the check
 
 Report Tilawa's confirmed `wrong_word`, `omitted_word`, `added_word`, `skipped_passage` and `short_vowel`; its
-other classes are tajweed and are ignored. Report a Muaalem difference when its margin is 5 or more. A stop is
+other classes are tajweed and are ignored. Report a Muaalem difference when its margin is 8 or more (`RECITE_MARGIN`; it was 5 until 2026-12-24, when a clean 37 second
+recording of the owner's got four marks at margins 5 to 8.9. Across his scored recordings to that date, false alarms under 8 were
+at 5, 6, 7.2 and 7.4, and the lowest real catch on the six clips is 9.4; one real catch at 5.6 is lost. False alarms at 12 and
+12.5 remain, level with real قدير catches at 11 to 12, so the margin alone cannot separate those). A stop is
 allowed after any word. If the reciter stops before the end of the chosen passage, the check ends at the last
 word said (the shortest prefix of the passage that explains the sounds better by two edits or more), and marks
 at or after that point are saved as ignored. Sound length is ignored. An isti'adha or basmala said before the passage is recognised
@@ -74,6 +77,10 @@ test a release from a browser profile that loaded the previous one.
 
 Changing `ADMIN_PASSCODE` rewrites the existing owner's passcode in place. It used to create a second owner entry,
 which hid the owner's earlier recordings from his own list.
+
+The owner found the first Arabic layout too small to read ("field titles are so small"), so the stylesheet has a type
+scale at the top and nothing a person reads is under 15px; field titles are 17px bold in the ink colour, not muted.
+Chapters are listed by name only, without their numbers, at his request.
 
 **Before calling a page change done**, run every screen in both languages at phone size and look at the screenshots:
 sign in, picker, record (feed a clip from `~/recite-checker/clips` through a stubbed `getUserMedia`; Chromium's fake

@@ -15,7 +15,7 @@ t0 = time.time()
 MODEL = os.environ.get("MUAALEM_MODEL", os.path.expanduser("~/recite-checker/muaalem-float16"))
 DEVICE = os.environ.get("MUAALEM_DEVICE", "mps")
 DTYPE = os.environ.get("MUAALEM_DTYPE", "float16")
-MARGIN = float(os.environ.get("RECITE_MARGIN", "5"))
+MARGIN = float(os.environ.get("RECITE_MARGIN", "8"))
 
 out = os.fdopen(os.dup(1), "w")          # replies go here
 sys.stdout = sys.stderr                  # anything a library prints goes to the log, not into the protocol
