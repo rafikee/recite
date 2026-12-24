@@ -1,25 +1,25 @@
 <!doctype html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14171a" media="(prefers-color-scheme: dark)">
-<title>Recite</title>
+<title>تلاوة</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%231f6b4f%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%276%27 fill=%27%23fff%27/%3E%3C/svg%3E">
 <link rel="preload" href="/amiri-quran.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style.css?v=__V__">
 </head>
 <body>
 <header class="bar">
-  <button class="brand" id="home-link" type="button">Recite <span lang="ar" dir="rtl">تلاوة</span></button>
+  <button class="brand" id="home-link" type="button">تلاوة</button>
   <div class="bar-end">
     <nav id="nav" hidden>
       <button type="button" data-go="admin" id="nav-admin" hidden>Results</button>
       <button type="button" data-go="about" id="nav-about">About</button>
     </nav>
-    <button type="button" id="lang" class="lang">العربية</button>
+    <button type="button" id="lang" class="lang">English</button>
   </div>
 </header>
 
@@ -30,7 +30,7 @@
     <h1>Recite from memory, then see which words to look at again.</h1>
     <form id="login-form" class="card">
       <label for="passcode">Your passcode</label>
-      <input id="passcode" name="passcode" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="XXXX-XXXX" required>
+      <input id="passcode" name="passcode" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" required>
       <div class="notice">
         <p id="notice1"></p>
         <p id="notice2"></p>
@@ -48,8 +48,8 @@
         <select id="surah"></select>
       </div>
       <div class="row">
-        <div class="field"><label for="from">From ayah</label><input id="from" type="number" inputmode="numeric" min="1" value="1"></div>
-        <div class="field"><label for="to">To ayah</label><input id="to" type="number" inputmode="numeric" min="1" value="1"></div>
+        <div class="field"><label for="from">From ayah</label><input id="from" type="text" inputmode="numeric" autocomplete="off" maxlength="3" value="1"></div>
+        <div class="field"><label for="to">To ayah</label><input id="to" type="text" inputmode="numeric" autocomplete="off" maxlength="3" value="1"></div>
       </div>
       <dl class="preview" id="preview" hidden>
         <div id="preview-start"><dt>Starts</dt><dd lang="ar" dir="rtl"></dd></div>
@@ -89,8 +89,8 @@
       <p class="meta" id="result-meta"></p>
     </div>
     <p class="verdict" id="result-verdict"></p>
-    <div class="mushaf" id="mushaf" lang="ar" dir="rtl"></div>
     <p class="hint" id="result-hint"></p>
+    <div class="mushaf" id="mushaf" lang="ar" dir="rtl"></div>
     <audio id="result-audio" controls preload="none" hidden></audio>
     <p class="error" id="result-error" role="alert" hidden></p>
     <p class="delete-wrap"><button class="linkish danger" id="delete" type="button">Delete recording</button></p>
@@ -105,7 +105,8 @@
       <div class="sheet-body">
         <p class="sheet-word" id="sheet-word" lang="ar" dir="rtl"></p>
         <p class="sheet-kind" id="sheet-kind"></p>
-        <dl id="sheet-detail"></dl>
+        <ul class="hints" id="sheet-detail"></ul>
+        <button class="replay" id="sheet-play" type="button"></button>
         <div class="row" id="sheet-buttons"></div>
         <button class="ghost small" id="sheet-close" type="button">Close</button>
       </div>
@@ -142,6 +143,6 @@
   </section>
 
 </main>
-<script src="/app.js" type="module"></script>
+<script src="/app.js?v=__V__" type="module"></script>
 </body>
 </html>

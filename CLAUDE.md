@@ -53,11 +53,32 @@ finds each sound's word from the gaps the phonetizer leaves between words instea
 
 ## The page
 
-English by default with an Arabic switch (`STR.en`/`STR.ar` in `web/public/app.js`). The passage picker previews
-the start of the first verse and the end of the last from `web/public/q-<surah>.json`. Mistake cards show the
-model's sound alphabet converted to ordinary letters by `readable()`. The result screen has a fixed bottom bar
-(score next word, done, finish later); delete is a small link below. Recording warns in the last 60 seconds of the
-300 second limit. Self-corrections (going back and saying a phrase again) are not handled and show as mistakes.
+Arabic by default with an English switch (`STR.ar`/`STR.en` in `web/public/app.js`); the header and tab title show one
+language only. In Arabic every number is shown as ١٢٣ (`num()`), and the verse boxes are text inputs that accept 123, ١٢٣
+or ۱۲۳ (`typed()`), so nobody has to switch keyboards. An Arabic range is written "١ إلى ٢" because "1–2" flips inside
+right-to-left text. The passage picker previews the start of the first verse and the end of the last from
+`web/public/q-<surah>.json`, one line each, fitted to the width. The result screen has a fixed bottom bar (score next
+word, done, finish later); delete is a small link below. Recording warns in the last 60 seconds of the 300 second limit.
+Self-corrections (going back and saying a phrase again) are not handled and show as mistakes.
+
+**Mistake cards do not spell what was heard.** `hintsFor()` compares the expected and heard sound strings symbol by
+symbol and says each difference in words ("سمعنا «م» مكان «ر»", a vowel swapped or dropped on a letter). With three or
+more differences, or symbols it does not know, it only says the word did not sound right, because the detail is noise
+in those cases (fast recitation mostly). The owner asked for this on 2026-12-24 after the spelled-out version read badly.
+
+**`app.js` and `style.css` are served at an address that changes with every release** (`?v=<hash>`, put into
+`index.html` by `server.mjs` at startup). Cloudflare rewrites `no-cache` on .js and .css to a four hour browser cache,
+and on 2026-12-24 that left the owner's phone running the first release's script against a newer page: dead buttons
+and missing features that no fresh-browser test could see. Reference any new script or stylesheet the same way, and
+test a release from a browser profile that loaded the previous one.
+
+Changing `ADMIN_PASSCODE` rewrites the existing owner's passcode in place. It used to create a second owner entry,
+which hid the owner's earlier recordings from his own list.
+
+**Before calling a page change done**, run every screen in both languages at phone size and look at the screenshots:
+sign in, picker, record (feed a clip from `~/recite-checker/clips` through a stubbed `getUserMedia`; Chromium's fake
+microphone hangs on this machine), check, each card, finish later, done scoring, delete, About, Results. Check
+rendering in WebKit too, since the testers are on iPhones.
 
 ## Privacy
 

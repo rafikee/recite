@@ -2,8 +2,8 @@
 // No audio is stored here. Recordings live only on the engine machine and are fetched or deleted through it.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { mkdirSync } from "node:fs";
-import { createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
+import { mkdirSync, readFileSync } from "node:fs";
+import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
 import { Readable } from "node:stream";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,8 +39,11 @@ async function db() {
     CREATE TABLE IF NOT EXISTS feedback (recording_id TEXT NOT NULL REFERENCES recordings(id) ON DELETE CASCADE, ayah INTEGER NOT NULL,
       word INTEGER NOT NULL, verdict TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (recording_id, ayah, word));`);
   if (ADMIN_PASSCODE && !findTester(d, ADMIN_PASSCODE)) {       // the owner's passcode comes from the environment
-    d.prepare("UPDATE testers SET revoked_at = ? WHERE is_admin = 1 AND revoked_at IS NULL").run(now());
-    addTester(d, ADMIN_NAME, ADMIN_PASSCODE, 1);
+    const owner = d.prepare("SELECT id FROM testers WHERE is_admin = 1 AND revoked_at IS NULL ORDER BY id DESC").get();
+    if (owner) {                                                // same owner, new passcode: their recordings stay theirs
+      const salt = randomBytes(12).toString("hex");
+      d.prepare("UPDATE testers SET salt = ?, hash = ? WHERE id = ?").run(salt, hashOf(ADMIN_PASSCODE, salt), owner.id);
+    } else addTester(d, ADMIN_NAME, ADMIN_PASSCODE, 1);
     log("owner passcode set from the environment");
   }
   return (_db = d);
@@ -120,6 +123,12 @@ const publicRow = (r, withResult) => ({ id: r.id, tester: r.tester, surah: r.sur
 // What a tester needs from a result. The raw sounds, margins and ignored findings stay in the database for review.
 const slim = (r) => ({ ayahs: r.ayahs, opening: r.opening, stoppedEarlyAt: r.stoppedEarlyAt, timing: r.timing,
   mistakes: r.mistakes.map(({ ayah, word, text, kind, expectedSounds, heardSounds, sources }) => ({ ayah, word, text, kind, expectedSounds, heardSounds, sources })) });
+
+// The page's script and stylesheet get a new address with every release, so a browser or Cloudflare can keep them
+// forever and still never pair an old script with a new page. (Cloudflare rewrites "no-cache" on .js to four hours.)
+const pub = (name) => path.join(here, "public", name);
+const VERSION = createHash("sha256").update(readFileSync(pub("app.js"))).update(readFileSync(pub("style.css"))).digest("hex").slice(0, 12);
+const INDEX = readFileSync(pub("index.html"), "utf8").replaceAll("__V__", VERSION);
 
 async function api(req, res, url) {
   const p = url.pathname, d = await db();
@@ -246,8 +255,9 @@ const server = createServer(async (req, res) => {
     const name = url.pathname === "/" ? "index.html" : path.basename(url.pathname);
     const type = TYPES[path.extname(name)];
     if (!type) throw fail(404, "Not found.");
-    let file; try { file = await readFile(path.join(here, "public", name)); } catch { throw fail(404, "Not found."); }
-    res.writeHead(200, { "content-type": type, "cache-control": name.endsWith(".woff2") ? "public, max-age=31536000, immutable" : "no-cache",
+    let file; try { file = name === "index.html" ? Buffer.from(INDEX) : await readFile(pub(name)); } catch { throw fail(404, "Not found."); }
+    const forever = name.endsWith(".woff2") || url.searchParams.get("v") === VERSION;
+    res.writeHead(200, { "content-type": type, "cache-control": forever ? "public, max-age=31536000, immutable" : name === "index.html" ? "no-store" : "no-cache",
       "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "permissions-policy": "microphone=(self)" });
     res.end(req.method === "HEAD" ? undefined : file);
   } catch (e) {
