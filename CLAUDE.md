@@ -41,13 +41,23 @@ curl -s -H "Authorization: Bearer $(cat ~/recite-data/engine-token)" http://<min
 
 Report Tilawa's confirmed `wrong_word`, `omitted_word`, `added_word`, `skipped_passage` and `short_vowel`; its
 other classes are tajweed and are ignored. Report a Muaalem difference when its margin is 5 or more. A stop is
-allowed after any word. Sound length is ignored. An isti'adha or basmala said before the passage is recognised
+allowed after any word. If the reciter stops before the end of the chosen passage, the check ends at the last
+word said (the shortest prefix of the passage that explains the sounds better by two edits or more), and marks
+at or after that point are saved as ignored. Sound length is ignored. An isti'adha or basmala said before the passage is recognised
 and not counted. Ignored findings are saved with their margins in each result, so the cutoff can be reviewed.
 The rules were tuned on three clips and tested on three more, all in one voice; treat changes to them as
 experiments and rerun the six clips in `~/recite-checker/clips` against `~/recite-checker/results/` first.
 
 quran-transcript 0.11.0's own letter-to-sound `mappings` drift after the first word, so `muaalem_worker.py`
 finds each sound's word from the gaps the phonetizer leaves between words instead.
+
+## The page
+
+English by default with an Arabic switch (`STR.en`/`STR.ar` in `web/public/app.js`). The passage picker previews
+the start of the first verse and the end of the last from `web/public/q-<surah>.json`. Mistake cards show the
+model's sound alphabet converted to ordinary letters by `readable()`. The result screen has a fixed bottom bar
+(score next word, done, finish later); delete is a small link below. Recording warns in the last 60 seconds of the
+300 second limit. Self-corrections (going back and saying a phrase again) are not handled and show as mistakes.
 
 ## Privacy
 
@@ -106,7 +116,8 @@ gh workflow run build-and-deploy -R rafikee/recite
 ## Secrets and env vars
 
 `ENGINE_URL`, `ENGINE_TOKEN` (same value as `~/recite-data/engine-token` on the mini), `SESSION_SECRET` and
-`ADMIN_PASSCODE` (the owner's passcode; changing it replaces the old one at the next start). Data is the bind
+`ADMIN_PASSCODE` (the owner's passcode; changing it replaces the old one at the next start; set to a three-letter
+one on 2026-12-24 at the owner's request, which is guessable and should change before testers join). Data is the bind
 mount `/data/coolify/recite-data` → `/data` (`recite.db`), which the Pi's nightly backup covers.
 
 Never bake them into the image — it's public. Coolify injects env at runtime; set them
