@@ -27,7 +27,9 @@ a { color: var(--accent); }
 .bar { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; padding-top: max(12px, env(safe-area-inset-top)); max-width: 680px; margin: 0 auto; }
 .brand { background: none; border: 0; padding: 4px 0; font-weight: 650; font-size: 18px; letter-spacing: -0.01em; cursor: pointer; }
 .brand span { font-size: 19px; color: var(--accent); margin-inline-start: 6px; font-weight: 400; }
+.bar-end { display: flex; align-items: center; gap: 2px; }
 nav { display: flex; gap: 4px; }
+.lang { background: none; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 14px; color: var(--muted); cursor: pointer; margin-inline-start: 6px; }
 nav button { background: none; border: 0; padding: 8px 10px; color: var(--muted); border-radius: 8px; cursor: pointer; }
 nav button:active { background: var(--line); }
 
@@ -126,7 +128,7 @@ body.sheet-open main { padding-bottom: 330px; }
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 table { border-collapse: collapse; width: 100%; font-size: 14.5px; font-variant-numeric: tabular-nums; }
 th, td { padding: 10px 12px; text-align: end; white-space: nowrap; }
-th:first-child, td:first-child { text-align: start; position: sticky; left: 0; background: var(--surface); }
+th:first-child, td:first-child { text-align: start; position: sticky; inset-inline-start: 0; background: var(--surface); }
 th { color: var(--muted); font-weight: 500; font-size: 13px; border-bottom: 1px solid var(--line); }
 tr + tr td { border-top: 1px solid var(--line); }
 #tester-form { margin-top: 10px; }
@@ -135,3 +137,12 @@ tr + tr td { border-top: 1px solid var(--line); }
 .passcode-out code { font-size: 20px; letter-spacing: 0.08em; font-weight: 600; }
 .prose p { margin: 0 0 14px; }
 #logout { margin-top: 14px; width: 100%; }
+
+/* Passage preview */
+.preview { margin: 2px 0 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.preview > div { display: grid; grid-template-columns: 4.2em 1fr; align-items: baseline; gap: 10px; }
+.preview dt { color: var(--muted); font-size: 14px; }
+.preview dd { margin: 0; font-size: 23px; line-height: 2.1; text-align: start; }
+html[dir="rtl"] body { font-family: "Geeza Pro", "SF Arabic", -apple-system, "Noto Naskh Arabic", "Segoe UI", sans-serif; }
+html[dir="rtl"] h2 { letter-spacing: 0; }
+html[dir="rtl"] .timer, html[dir="rtl"] audio { direction: ltr; }

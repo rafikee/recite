@@ -14,10 +14,13 @@
 <body>
 <header class="bar">
   <button class="brand" id="home-link" type="button">Recite <span lang="ar" dir="rtl">تلاوة</span></button>
-  <nav id="nav" hidden>
-    <button type="button" data-go="admin" id="nav-admin" hidden>Results</button>
-    <button type="button" data-go="about">About</button>
-  </nav>
+  <div class="bar-end">
+    <nav id="nav" hidden>
+      <button type="button" data-go="admin" id="nav-admin" hidden>Results</button>
+      <button type="button" data-go="about" id="nav-about">About</button>
+    </nav>
+    <button type="button" id="lang" class="lang">العربية</button>
+  </div>
 </header>
 
 <main id="app" aria-live="polite">
@@ -27,10 +30,10 @@
     <h1>Recite from memory, then see which words to look at again.</h1>
     <form id="login-form" class="card">
       <label for="passcode">Your passcode</label>
-      <input id="passcode" name="passcode" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="XXXX-XXXX" required>
+      <input id="passcode" name="passcode" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="XXXX-XXXX" required>
       <div class="notice">
-        <p><strong>Before you start.</strong> The results come from AI models and can be wrong in both directions. This is a practice aid, not a replacement for a teacher.</p>
-        <p>Your recordings are saved for this test so the checker can be measured, and all of them are deleted when the test ends. You can delete any of yours at any time.</p>
+        <p id="notice1"></p>
+        <p id="notice2"></p>
       </div>
       <p class="error" id="login-error" role="alert" hidden></p>
       <button class="primary" type="submit">I understand, continue</button>
@@ -48,6 +51,10 @@
         <div class="field"><label for="from">From ayah</label><input id="from" type="number" inputmode="numeric" min="1" value="1"></div>
         <div class="field"><label for="to">To ayah</label><input id="to" type="number" inputmode="numeric" min="1" value="1"></div>
       </div>
+      <dl class="preview" id="preview" hidden>
+        <div id="preview-start"><dt>Starts</dt><dd lang="ar" dir="rtl"></dd></div>
+        <div id="preview-end"><dt>Ends</dt><dd lang="ar" dir="rtl"></dd></div>
+      </dl>
       <p class="hint" id="picker-hint"></p>
     </div>
 
@@ -105,16 +112,16 @@
   <section id="v-admin" class="view" hidden>
     <button class="back" type="button" data-go="home">‹ Back</button>
     <h1>Results by tester</h1>
-    <p class="hint">Only recordings marked “Done scoring” count. Caught is mistakes the checker marked and the tester confirmed, out of all confirmed and reported-missed mistakes.</p>
+    <p class="hint" id="admin-hint"></p>
     <div class="table-wrap"><table id="summary"></table></div>
-    <h2>Testers</h2>
+    <h2 id="h-testers">Testers</h2>
     <ul class="list" id="testers"></ul>
     <form id="tester-form" class="row">
       <input id="tester-name" placeholder="New tester's name" maxlength="40" required>
       <button class="primary" type="submit">Make passcode</button>
     </form>
     <p class="passcode-out" id="tester-out" hidden></p>
-    <h2>All recordings</h2>
+    <h2 id="h-recent">All recordings</h2>
     <ul class="list" id="recent"></ul>
   </section>
 
@@ -123,12 +130,9 @@
     <button class="back" type="button" data-go="home">‹ Back</button>
     <h1>About this test</h1>
     <div class="prose">
-      <p>You recite a passage from memory. Two AI models listen to the recording, and words that sounded wrong, missing or added are marked. It checks words, letters and tashkil. It does not check tajweed.</p>
-      <p><strong>The results come from AI and can be wrong.</strong> A marked word may have been right, and a real mistake may be missed. This is a practice aid, not a replacement for a teacher.</p>
-      <p>Recordings are saved for this test so the checker can be measured, and all of them are deleted when it ends. You can delete any of yours from its result page.</p>
-      <p>After each check, please tap each marked word to say whether it was right, tap any word the checker missed, and press Done scoring. That feedback is the whole point of the test.</p>
-      <h2>Credits</h2>
-      <p>Recitation models: <a href="https://github.com/yazinsai/tilawa" rel="noopener">Tilawa</a> (MIT license) and <a href="https://pypi.org/project/quran-muaalem/" rel="noopener">Quran Muaalem</a> by Abdullah Aml (QML 1.0 license). Quran text: <a href="https://tanzil.net" rel="noopener">Tanzil</a>. Typeface: Amiri Quran (SIL Open Font License).</p>
+      <div id="about-body"></div>
+      <h2 id="h-credits">Credits</h2>
+      <p id="credits-text"></p>
     </div>
     <button class="ghost" id="logout" type="button">Sign out</button>
   </section>

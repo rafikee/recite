@@ -3,21 +3,140 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const MAX_SECONDS = 300;
 let me = null, surahs = [], current = null, selected = null;
 
+// ---- Language -------------------------------------------------------------------------------------------------------
+const STR = {
+  en: {
+    switchTo: "العربية", results: "Results", about: "About", back: "‹ Back",
+    loginTitle: "Recite from memory, then see which words to look at again.", passcode: "Your passcode",
+    notice1: "<strong>Before you start.</strong> The results come from AI models and can be wrong in both directions. This is a practice aid, not a replacement for a teacher.",
+    notice2: "Your recordings are saved for this test so the checker can be measured, and all of them are deleted when the test ends. You can delete any of yours at any time.",
+    understand: "I understand, continue", surah: "Surah", from: "From ayah", to: "To ayah", starts: "Starts", ends: "Ends",
+    pickerHint: (s) => `${s.en} has ${s.ayahs} ayahs. Recordings can be up to ${MAX_SECONDS / 60} minutes.`,
+    start: "Start reciting", stop: "Stop", again: "Record again", check: "Check it", checking: "Checking…",
+    slow: "Still checking. The checker was asleep, or the recording is long.", yours: "Your recordings",
+    reciting: (p) => `Reciting ${p} from memory`,
+    ready: "Checker is ready", waking: "Checker is waking up, about 10 seconds", asleep: "Checker is asleep, waking it up",
+    offline: "Checker is offline right now. You can try again later.", busy: "Checker is busy with another recording",
+    noRecorder: "This browser cannot record audio. Try Safari or Chrome.",
+    micBlocked: "The microphone is blocked. Allow microphone access for this site in your browser settings, then try again.",
+    noConnection: "No connection. Check your internet and try again.", wrong: "Something went wrong.",
+    marked: (n) => (n ? `${n} marked` : "nothing marked"), scoredTag: "Scored", needsScoring: "Needs scoring",
+    recorded: (t) => `${t} recorded`, wordsMarked: (n) => `${n} word${n > 1 ? "s" : ""} marked`, clean: "No mistakes found",
+    stoppedEarly: "You stopped before the end, so the grey words were not checked.",
+    hintScored: "Scored. You can still change your answers.",
+    hintMarks: "Tap each marked word and say whether the checker was right. If it missed a mistake, tap that word too.",
+    hintClean: "If you did make a mistake, tap that word to report it. Then press Done scoring.",
+    done: "Done scoring", scoredDone: "Scored ✓", scoreMore: (n) => `Score ${n} more word${n > 1 ? "s" : ""}`,
+    del: "Delete recording", delAgain: "Tap again to delete", close: "Close",
+    kMissed: "Missed word", kAdded: "Extra word said here", kWord: "Wrong word", kTashkil: "Wrong tashkil", kSound: "Wrong letter or sound",
+    youReported: "You reported a mistake here", notMarked: "Not marked", expected: "Should sound like", heard: "Sounded like", notHeard: "This word was not heard.",
+    right: "Right", rightSub: "I made this mistake", falseAlarm: "False alarm", falseSub: "I said it correctly",
+    iMissed: "I made a mistake here", iMissedSub: "The checker missed it", reported: "Reported as missed", undo: "Tap to undo",
+    adminTitle: "Results by tester",
+    adminHint: "Only recordings marked “Done scoring” count. Caught is mistakes the checker marked and the tester confirmed, out of all confirmed and reported-missed mistakes.",
+    cols: ["Tester", "Recordings", "Scored", "Minutes", "Caught", "Missed", "False alarms", "Caught %", "False alarms per 5 min", "Avg wait"],
+    testers: "Testers", allRecordings: "All recordings", newTester: "New tester's name", makePasscode: "Make passcode", owner: "Owner",
+    added: (d) => `Added ${d}`, revoke: "Revoke passcode", revokeAgain: "Tap again to revoke",
+    passcodeFor: (n) => `Passcode for ${n}: `, shownOnce: "It is shown only this once, so send it to them now.",
+    aboutTitle: "About this test", signOut: "Sign out", credits: "Credits",
+    aboutBody: [
+      "You recite a passage from memory. Two AI models listen to the recording, and words that sounded wrong, missing or added are marked. It checks words, letters and tashkil. It does not check tajweed.",
+      "<strong>The results come from AI and can be wrong.</strong> A marked word may have been right, and a real mistake may be missed. This is a practice aid, not a replacement for a teacher.",
+      "Recordings are saved for this test so the checker can be measured, and all of them are deleted when it ends. You can delete any of yours from its result page.",
+      "After each check, please tap each marked word to say whether it was right, tap any word the checker missed, and press Done scoring. That feedback is the whole point of the test.",
+    ],
+    creditsText: 'Recitation models: <a href="https://github.com/yazinsai/tilawa" rel="noopener">Tilawa</a> (MIT license) and <a href="https://pypi.org/project/quran-muaalem/" rel="noopener">Quran Muaalem</a> by Abdullah Aml (QML 1.0 license). Quran text: <a href="https://tanzil.net" rel="noopener">Tanzil</a>. Typeface: Amiri Quran (SIL Open Font License).',
+    server: {},
+  },
+  ar: {
+    switchTo: "English", results: "النتائج", about: "حول", back: "› رجوع",
+    loginTitle: "اقرأ من حفظك، ثم انظر أيّ الكلمات تحتاج إلى مراجعة.", passcode: "رمز الدخول",
+    notice1: "<strong>قبل أن تبدأ.</strong> النتائج تصدر عن نماذج ذكاء اصطناعي وقد تخطئ في الاتجاهين. هذه وسيلة للتدرّب وليست بديلاً عن المعلّم.",
+    notice2: "تُحفظ تسجيلاتك خلال هذه التجربة لقياس دقة المدقّق، وتُحذف كلها عند انتهائها. ويمكنك حذف أيّ تسجيل لك في أيّ وقت.",
+    understand: "فهمت، تابع", surah: "السورة", from: "من الآية", to: "إلى الآية", starts: "البداية", ends: "النهاية",
+    pickerHint: (s) => `سورة ${s.ar} ${s.ayahs} آية. مدة التسجيل حتى ${MAX_SECONDS / 60} دقائق.`,
+    start: "ابدأ التلاوة", stop: "إيقاف", again: "أعد التسجيل", check: "دقّق التلاوة", checking: "جارٍ التدقيق…",
+    slow: "ما زال التدقيق جارياً. كان المدقّق نائماً أو أن التسجيل طويل.", yours: "تسجيلاتك",
+    reciting: (p) => `تلاوة ${p} من الحفظ`,
+    ready: "المدقّق جاهز", waking: "المدقّق يستيقظ، نحو ١٠ ثوانٍ", asleep: "المدقّق نائم، جارٍ إيقاظه",
+    offline: "المدقّق غير متصل الآن. حاول لاحقاً.", busy: "المدقّق مشغول بتسجيل آخر",
+    noRecorder: "هذا المتصفح لا يستطيع تسجيل الصوت. جرّب Safari أو Chrome.",
+    micBlocked: "الميكروفون محجوب. اسمح لهذا الموقع باستخدام الميكروفون من إعدادات المتصفح ثم حاول مرة أخرى.",
+    noConnection: "لا يوجد اتصال. تحقق من الإنترنت وحاول مرة أخرى.", wrong: "حدث خطأ ما.",
+    marked: (n) => (n ? `${n} معلَّمة` : "لا شيء معلَّم"), scoredTag: "تم التقييم", needsScoring: "بحاجة إلى تقييم",
+    recorded: (t) => `مدة التسجيل ${t}`, wordsMarked: (n) => (n === 1 ? "كلمة واحدة معلَّمة" : n === 2 ? "كلمتان معلَّمتان" : n <= 10 ? `${n} كلمات معلَّمة` : `${n} كلمة معلَّمة`), clean: "لم يُعثر على أخطاء",
+    stoppedEarly: "توقفتَ قبل النهاية، فالكلمات الرمادية لم تُدقَّق.",
+    hintScored: "تم التقييم. يمكنك تغيير إجاباتك متى شئت.",
+    hintMarks: "اضغط على كل كلمة معلَّمة وبيّن هل أصاب المدقّق. وإن فاته خطأ فاضغط على تلك الكلمة أيضاً.",
+    hintClean: "إن كنت أخطأت في كلمة فاضغط عليها للإبلاغ عنها، ثم اضغط «انتهيت من التقييم».",
+    done: "انتهيت من التقييم", scoredDone: "تم التقييم ✓", scoreMore: (n) => (n === 1 ? "بقيت كلمة واحدة للتقييم" : n === 2 ? "بقيت كلمتان للتقييم" : `بقيت ${n} كلمات للتقييم`),
+    del: "حذف التسجيل", delAgain: "اضغط مرة أخرى للحذف", close: "إغلاق",
+    kMissed: "كلمة ساقطة", kAdded: "كلمة زائدة هنا", kWord: "كلمة خاطئة", kTashkil: "خطأ في التشكيل", kSound: "خطأ في حرف أو صوت",
+    youReported: "أبلغتَ عن خطأ هنا", notMarked: "غير معلَّمة", expected: "الصواب", heard: "المسموع", notHeard: "لم تُسمع هذه الكلمة.",
+    right: "صحيح", rightSub: "أخطأتُ فعلاً", falseAlarm: "تنبيه خاطئ", falseSub: "قرأتها صحيحة",
+    iMissed: "أخطأتُ هنا", iMissedSub: "فات المدقّقَ هذا الخطأ", reported: "أُبلغ عنها", undo: "اضغط للتراجع",
+    adminTitle: "النتائج حسب المختبِر",
+    adminHint: "تُحتسب فقط التسجيلات التي انتهى تقييمها. «المكتشَف» هو الأخطاء التي علّمها المدقّق وأكّدها المختبِر، من مجموع الأخطاء المؤكَّدة والفائتة.",
+    cols: ["المختبِر", "التسجيلات", "المقيَّمة", "الدقائق", "المكتشَف", "الفائت", "تنبيهات خاطئة", "نسبة الاكتشاف", "تنبيهات خاطئة لكل ٥ دقائق", "متوسط الانتظار"],
+    testers: "المختبِرون", allRecordings: "كل التسجيلات", newTester: "اسم المختبِر الجديد", makePasscode: "أنشئ رمزاً", owner: "المالك",
+    added: (d) => `أُضيف ${d}`, revoke: "إلغاء الرمز", revokeAgain: "اضغط مرة أخرى للإلغاء",
+    passcodeFor: (n) => `رمز ${n}: `, shownOnce: "يظهر هذه المرة فقط، فأرسله إليه الآن.",
+    aboutTitle: "عن هذه التجربة", signOut: "تسجيل الخروج", credits: "شكر وتقدير",
+    aboutBody: [
+      "تقرأ مقطعاً من حفظك، فيستمع نموذجان من الذكاء الاصطناعي إلى التسجيل وتُعلَّم الكلمات التي بدت خاطئة أو ساقطة أو زائدة. يدقّق الكلمات والحروف والتشكيل، ولا يدقّق أحكام التجويد.",
+      "<strong>النتائج تصدر عن الذكاء الاصطناعي وقد تخطئ.</strong> قد تكون الكلمة المعلَّمة صحيحة، وقد يفوته خطأ حقيقي. هذه وسيلة للتدرّب وليست بديلاً عن المعلّم.",
+      "تُحفظ التسجيلات خلال هذه التجربة لقياس دقة المدقّق، وتُحذف كلها عند انتهائها. ويمكنك حذف أيّ تسجيل لك من صفحة نتيجته.",
+      "بعد كل تدقيق، اضغط على كل كلمة معلَّمة لتبيّن هل كان التعليم صحيحاً، واضغط على أيّ كلمة فاتت المدقّق، ثم اضغط «انتهيت من التقييم». هذا التقييم هو الغاية من التجربة.",
+    ],
+    creditsText: 'نماذج التلاوة: <a href="https://github.com/yazinsai/tilawa" rel="noopener">Tilawa</a> (رخصة MIT) و<a href="https://pypi.org/project/quran-muaalem/" rel="noopener">Quran Muaalem</a> لعبد الله أمل (رخصة QML 1.0). نص القرآن: <a href="https://tanzil.net" rel="noopener">Tanzil</a>. الخط: Amiri Quran (رخصة SIL المفتوحة).',
+    server: {
+      "That passcode is not right.": "رمز الدخول غير صحيح.", "Too many tries. Wait a few minutes.": "محاولات كثيرة. انتظر بضع دقائق.",
+      "Enter your passcode first.": "أدخل رمز الدخول أولاً.", "That recording is too large.": "التسجيل كبير جداً.",
+      "Pick a passage first.": "اختر مقطعاً أولاً.", "The checker is busy. Try again in a minute.": "المدقّق مشغول. حاول بعد دقيقة.",
+      "Nothing was recorded.": "لم يُسجَّل شيء.", "The check failed. Try recording again.": "فشل التدقيق. أعد التسجيل.",
+      "That recording is gone.": "هذا التسجيل لم يعد موجوداً.", "Could not delete it right now. Try again later.": "تعذّر الحذف الآن. حاول لاحقاً.",
+      "The audio is not available.": "الصوت غير متاح.", "Give the tester a name.": "أدخل اسم المختبِر.",
+      "The checker is offline right now. Your recording was not sent. Try again later.": "المدقّق غير متصل الآن ولم يُرسَل تسجيلك. حاول لاحقاً.",
+      "Something went wrong.": "حدث خطأ ما.",
+    },
+  },
+};
+let lang = localStorage.getItem("lang") === "ar" ? "ar" : "en";
+const T = () => STR[lang];
+const STATIC = { "#lang": "switchTo", "#nav-admin": "results", "#nav-about": "about", "#v-login h1": "loginTitle", "label[for=passcode]": "passcode",
+  "#login-form button": "understand", "label[for=surah]": "surah", "label[for=from]": "from", "label[for=to]": "to", "#redo": "again", "#check": "check",
+  "#history-wrap h2": "yours", "#sheet-close": "close", "#v-admin h1": "adminTitle", "#admin-hint": "adminHint", "#h-testers": "testers",
+  "#h-recent": "allRecordings", "#tester-form button": "makePasscode", "#v-about h1": "aboutTitle", "#h-credits": "credits", "#logout": "signOut",
+  "#preview-start dt": "starts", "#preview-end dt": "ends" };
+function applyLang() {
+  document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  const t = T();
+  for (const [sel, k] of Object.entries(STATIC)) for (const e of document.querySelectorAll(sel)) e.textContent = t[k];
+  for (const e of document.querySelectorAll(".back")) e.textContent = t.back;
+  $("notice1").innerHTML = t.notice1; $("notice2").textContent = t.notice2;
+  $("about-body").innerHTML = t.aboutBody.map((p) => `<p>${p}</p>`).join(""); $("credits-text").innerHTML = t.creditsText;
+  $("tester-name").placeholder = t.newTester; $("delete").textContent = t.del;
+  if (surahs.length) { fillPicker(); setRec(recState()); }
+  if (current && !$("v-result").hidden) { openResult(current); } else if (me && !$("v-home").hidden) { loadHistory(); pollEngine(false); } else if (!$("v-admin").hidden) loadAdmin();
+}
+$("lang").onclick = () => { lang = lang === "ar" ? "en" : "ar"; localStorage.setItem("lang", lang); applyLang(); };
+const tr = (msg) => T().server[msg] ?? msg;
+
 async function api(path, opts = {}) {
   let r;
   try { r = await fetch(path, { credentials: "same-origin", ...opts }); }
-  catch { throw new Error("No connection. Check your internet and try again."); }
+  catch { throw new Error(T().noConnection); }
   const data = await r.json().catch(() => ({}));
   if (r.status === 401 && path !== "/api/login") { me = null; show("login"); }
-  if (!r.ok) throw Object.assign(new Error(data.error || "Something went wrong."), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(data.error ? tr(data.error) : T().wrong), { status: r.status });
   return data;
 }
 const post = (path, body) => api(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
 const say = (id, msg) => { $(id).textContent = msg || ""; $(id).hidden = !msg; };
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const arNum = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
-const passageName = (r) => { const s = surahs[r.surah - 1]; return `${s?.en ?? "Surah " + r.surah} ${r.fromAyah === r.toAyah ? r.fromAyah : r.fromAyah + "–" + r.toAyah}`; };
-const when = (iso) => new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const passageName = (r) => { const s = surahs[r.surah - 1], n = lang === "ar" ? `سورة ${s?.ar ?? r.surah}` : (s?.en ?? "Surah " + r.surah); return `${n} ${r.fromAyah === r.toAyah ? r.fromAyah : r.fromAyah + "–" + r.toAyah}`; };
+const when = (iso) => new Date(iso).toLocaleString(lang === "ar" ? "ar-u-nu-latn" : [], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 // ---- Views ----------------------------------------------------------------------------------------------------------
 function show(view) {
@@ -45,13 +164,14 @@ $("logout").onclick = async () => { await post("/api/logout").catch(() => {}); m
 // ---- Passage picker -------------------------------------------------------------------------------------------------
 function fillPicker() {
   const sel = $("surah");
-  sel.replaceChildren(...surahs.map((s) => el("option", { value: s.n, textContent: `${s.n}. ${s.en}  ${s.ar}` })));
-  const saved = JSON.parse(localStorage.getItem("passage") || "null");
+  const keep = sel.value;
+  sel.replaceChildren(...surahs.map((s) => el("option", { value: s.n, textContent: lang === "ar" ? `${s.n}. ${s.ar}` : `${s.n}. ${s.en}  ${s.ar}` })));
+  const saved = keep ? passage(keep) : JSON.parse(localStorage.getItem("passage") || "null");
   if (saved) { sel.value = saved.surah; $("from").value = saved.from; $("to").value = saved.to; }
   else { sel.value = 67; $("from").value = 1; $("to").value = 2; }
   fixPicker();
 }
-function passage() { return { surah: +$("surah").value, from: +$("from").value, to: +$("to").value }; }
+function passage(surah) { return { surah: +(surah ?? $("surah").value), from: +$("from").value, to: +$("to").value }; }
 function fixPicker(changed) {
   const s = surahs[+$("surah").value - 1], f = $("from"), t = $("to");
   if (changed === "surah") { f.value = 1; t.value = Math.min(s.ayahs, 5); }
@@ -59,8 +179,26 @@ function fixPicker(changed) {
   const clamp = (x) => Math.max(1, Math.min(s.ayahs, Math.round(+x.value) || 1));
   f.value = clamp(f); t.value = clamp(t);
   if (+t.value < +f.value) (changed === "from" ? t : f).value = changed === "from" ? f.value : t.value;
-  $("picker-hint").textContent = `${s.en} has ${s.ayahs} ayahs. Recordings can be up to ${MAX_SECONDS / 60} minutes.`;
+  $("picker-hint").textContent = T().pickerHint(s);
   localStorage.setItem("passage", JSON.stringify(passage()));
+  preview();
+}
+// The opening of the first ayah and the close of the last, so the reciter knows where to start and stop.
+const texts = new Map();
+const EDGE = 7;
+async function preview() {
+  const p = passage();
+  if (!texts.has(p.surah)) texts.set(p.surah, fetch(`/q-${p.surah}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  const ayahs = await texts.get(p.surah), now = passage();
+  if (!ayahs) { texts.delete(p.surah); $("preview").hidden = true; return; }
+  if (now.surah !== p.surah || now.from !== p.from || now.to !== p.to) return;      // the choice moved on while loading
+  const first = ayahs[p.from - 1].split(" "), last = ayahs[p.to - 1].split(" ");
+  const mark = (n) => ` \u06DD${arNum(n)}`;
+  const whole = p.from === p.to && first.length <= EDGE * 2;
+  $("preview-start").querySelector("dd").textContent = whole ? first.join(" ") + mark(p.from) : first.length > EDGE ? first.slice(0, EDGE).join(" ") + " …" : first.join(" ") + mark(p.from);
+  $("preview-end").hidden = whole;
+  $("preview-end").querySelector("dd").textContent = (last.length > EDGE ? "… " + last.slice(-EDGE).join(" ") : last.join(" ")) + mark(p.to);
+  $("preview").hidden = false;
 }
 $("surah").onchange = () => fixPicker("surah");
 $("from").onchange = () => fixPicker("from");
@@ -72,8 +210,7 @@ async function pollEngine(wake) {
   clearTimeout(engineTimer);
   if ($("v-home").hidden || !me) return;
   let s; try { s = await api("/api/engine", { method: wake ? "POST" : "GET" }); } catch { s = { state: "offline" }; }
-  const text = { ready: "Checker is ready", waking: "Checker is waking up, about 10 seconds", asleep: "Checker is asleep, waking it up", offline: "Checker is offline right now. You can try again later." }[s.state];
-  $("engine-status").textContent = s.state === "ready" && s.waiting ? "Checker is busy with another recording" : text;
+  $("engine-status").textContent = s.state === "ready" && s.waiting ? T().busy : T()[s.state];
   $("engine-status").dataset.state = s.state;
   engineTimer = setTimeout(() => pollEngine(s.state === "asleep"), s.state === "ready" ? 60_000 : s.state === "offline" ? 15_000 : 3000);
 }
@@ -89,7 +226,7 @@ function setRec(state) {
   $("engine-status").hidden = state === "recording";
   $("timer").hidden = $("reciting-label").hidden = state !== "recording";
   $("record").hidden = state === "review" || state === "checking";
-  $("record-label").textContent = state === "recording" ? "Stop" : "Start reciting";
+  $("record-label").textContent = state === "recording" ? T().stop : T().start;
   $("review").hidden = state !== "review";
   $("checking").hidden = state !== "checking";
   $("nav").hidden = state === "recording";
@@ -104,9 +241,9 @@ $("record").onclick = async () => {
 async function startRecording() {
   say("home-error");
   fixPicker();
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return say("home-error", "This browser cannot record audio. Try Safari or Chrome.");
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return say("home-error", T().noRecorder);
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
-  catch { return say("home-error", "The microphone is blocked. Allow microphone access for this site in your browser settings, then try again."); }
+  catch { return say("home-error", T().micBlocked); }
   const type = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported(t));
   rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 96000 } : {});
   chunks = [];
@@ -120,7 +257,7 @@ async function startRecording() {
   rec.start(1000);
   startedAt = Date.now();
   const p = passage();
-  $("reciting-label").textContent = `Reciting ${passageName({ surah: p.surah, fromAyah: p.from, toAyah: p.to })} from memory`;
+  $("reciting-label").textContent = T().reciting(passageName({ surah: p.surah, fromAyah: p.from, toAyah: p.to }));
   $("timer").textContent = "0:00";
   tick = setInterval(() => {
     const s = (Date.now() - startedAt) / 1000;
@@ -142,8 +279,8 @@ $("check").onclick = async () => {
   $("playback").pause();
   say("home-error");
   setRec("checking");
-  const slow = setTimeout(() => { $("checking-label").textContent = "Still checking. The checker was asleep, or the recording is long."; }, 9000);
-  $("checking-label").textContent = "Checking…";
+  const slow = setTimeout(() => { $("checking-label").textContent = T().slow; }, 9000);
+  $("checking-label").textContent = T().checking;
   try {
     const r = await api(`/api/check?surah=${p.surah}&from=${p.from}&to=${p.to}`, { method: "POST", headers: { "content-type": blob.type || "audio/mp4" }, body: blob });
     r.mine = true; r.localAudio = $("playback").src;
@@ -155,8 +292,8 @@ $("check").onclick = async () => {
 
 // ---- History --------------------------------------------------------------------------------------------------------
 const rowFor = (r, showTester) => el("li", {}, el("button", { className: "item", type: "button", onclick: () => loadResult(r.id) },
-  el("span", {}, passageName(r), el("span", { className: "sub", textContent: `${showTester ? r.tester + " · " : ""}${when(r.createdAt)} · ${r.marked ? r.marked + " marked" : "nothing marked"}` })),
-  el("span", { className: "tag" + (r.scoredAt ? "" : " todo"), textContent: r.scoredAt ? "Scored" : "Needs scoring" })));
+  el("span", {}, passageName(r), el("span", { className: "sub", textContent: `${showTester ? r.tester + " · " : ""}${when(r.createdAt)} · ${T().marked(r.marked)}` })),
+  el("span", { className: "tag" + (r.scoredAt ? "" : " todo"), textContent: r.scoredAt ? T().scoredTag : T().needsScoring })));
 async function loadHistory() {
   try {
     const rows = await api("/api/recordings");
@@ -171,12 +308,14 @@ async function loadResult(id) {
 // ---- Result ---------------------------------------------------------------------------------------------------------
 const HARAKAT = /[\u064B-\u0652\u0670]/g;
 function kindLabel(m) {
-  if (m.kind === "missed") return "Missed word";
-  if (m.kind === "added") return "Extra word said here";
-  if (m.kind === "wrong word") return "Wrong word";
-  if (m.kind === "tashkil" || (m.expectedSounds && m.heardSounds && m.expectedSounds.replace(HARAKAT, "") === m.heardSounds.replace(HARAKAT, ""))) return "Wrong tashkil";
-  return "Wrong letter or sound";
+  if (m.kind === "missed") return T().kMissed;
+  if (m.kind === "added") return T().kAdded;
+  if (m.kind === "wrong word") return T().kWord;
+  if (m.kind === "tashkil" || (m.expectedSounds && m.heardSounds && m.expectedSounds.replace(HARAKAT, "") === m.heardSounds.replace(HARAKAT, ""))) return T().kTashkil;
+  return T().kSound;
 }
+// The models write sounds in their own alphabet. Turn that into ordinary spelling a reader recognises.
+const readable = (s) => (s ?? "").replace(/[A-Za-z]/g, "").replace(/\u06E6/g, "ي").replace(/\u06E5/g, "و").replace(/\u06BA/g, "ن").replace(/[\u0687\u06C7]/g, "").replace(/(.)\1+/g, "$1");
 const key = (a, w) => `${a}:${w}`;
 function openResult(r) {
   current = r;
@@ -184,7 +323,7 @@ function openResult(r) {
   current.fb = new Map((r.feedback ?? []).map((f) => [key(f.ayah, f.word), f.verdict]));
   show("result");
   $("result-title").textContent = passageName(r);
-  $("result-meta").textContent = `${r.tester && !r.mine ? r.tester + " · " : ""}${when(r.createdAt)} · ${clock(r.result.timing?.audioSeconds ?? 0)} recorded`;
+  $("result-meta").textContent = `${r.tester && !r.mine ? r.tester + " · " : ""}${when(r.createdAt)} · ${T().recorded(clock(r.result.timing?.audioSeconds ?? 0))}`;
   const audio = $("result-audio");
   audio.hidden = false; audio.src = r.localAudio ?? `/api/recordings/${r.id}/audio`;
   $("delete").hidden = $("scored").hidden = !r.mine;
@@ -208,29 +347,29 @@ function draw() {
   const n = r.marks.size, left = [...r.marks.keys()].filter((k) => !r.fb.has(k)).length;
   const v = $("result-verdict");
   v.className = "verdict" + (n ? "" : " clean");
-  v.textContent = n ? `${n} word${n > 1 ? "s" : ""} marked` : "No mistakes found";
+  v.textContent = n ? T().wordsMarked(n) : T().clean;
   const bits = [];
-  if (stop) bits.push("You stopped before the end, so the grey words were not checked.");
-  if (r.mine) bits.push(r.scoredAt ? "Scored. You can still change your answers." : n ? "Tap each marked word and say whether the checker was right. If it missed a mistake, tap that word too." : "If you did make a mistake, tap that word to report it. Then press Done scoring.");
+  if (stop) bits.push(T().stoppedEarly);
+  if (r.mine) bits.push(r.scoredAt ? T().hintScored : n ? T().hintMarks : T().hintClean);
   $("result-hint").textContent = bits.join(" ");
   $("scored").disabled = left > 0;
-  $("scored").textContent = r.scoredAt ? "Scored ✓" : left ? `Score ${left} more word${left > 1 ? "s" : ""}` : "Done scoring";
+  $("scored").textContent = r.scoredAt ? T().scoredDone : left ? T().scoreMore(left) : T().done;
 }
 function openSheet(ayah, word, text) {
   const r = current, k = key(ayah, word), mark = r.marks.get(k), v = r.fb.get(k);
   selected = k;
   $("sheet-word").textContent = text;
-  $("sheet-kind").textContent = mark ? kindLabel(mark) : v === "missed" ? "You reported a mistake here" : "Not marked";
+  $("sheet-kind").textContent = mark ? kindLabel(mark) : v === "missed" ? T().youReported : T().notMarked;
   const d = $("sheet-detail"); d.replaceChildren();
   if (mark) {
-    if (mark.expectedSounds) d.append(el("dt", { textContent: "Expected sounds" }), el("dd", { lang: "ar", dir: "rtl", textContent: mark.expectedSounds }));
-    if (mark.kind === "missed") d.append(el("dt", { textContent: "Heard" }), el("dd", { className: "plain", textContent: "This word was not heard." }));
-    else if (mark.heardSounds) d.append(el("dt", { textContent: "Heard sounds" }), el("dd", { lang: "ar", dir: "rtl", textContent: mark.heardSounds }));
+    if (mark.kind === "missed") d.append(el("dt", { textContent: T().heard }), el("dd", { className: "plain", textContent: T().notHeard }));
+    else if (mark.heardSounds) d.append(el("dt", { textContent: T().expected }), el("dd", { lang: "ar", dir: "rtl", textContent: readable(mark.expectedSounds) }),
+      el("dt", { textContent: T().heard }), el("dd", { lang: "ar", dir: "rtl", textContent: readable(mark.heardSounds) }));
   }
   const b = $("sheet-buttons"); b.replaceChildren();
   const pick = (verdict, cls, label, sub) => el("button", { type: "button", className: `pick ${cls}${v === verdict ? " on" : ""}`, onclick: () => setVerdict(ayah, word, text, v === verdict ? null : verdict) }, label, el("small", { textContent: sub }));
-  if (r.mine && mark) b.append(pick("right", "right", "Right", "I made this mistake"), pick("false_alarm", "false", "False alarm", "I said it correctly"));
-  else if (r.mine) b.append(pick("missed", "missed", v === "missed" ? "Reported as missed" : "I made a mistake here", v === "missed" ? "Tap to undo" : "The checker missed it"));
+  if (r.mine && mark) b.append(pick("right", "right", T().right, T().rightSub), pick("false_alarm", "false", T().falseAlarm, T().falseSub));
+  else if (r.mine) b.append(pick("missed", "missed", v === "missed" ? T().reported : T().iMissed, v === "missed" ? T().undo : T().iMissedSub));
   $("sheet").hidden = false;
   document.body.classList.add("sheet-open");
   draw();
@@ -257,8 +396,8 @@ $("scored").onclick = async () => {
 };
 let armed = 0;
 $("delete").onclick = async () => {
-  if (Date.now() - armed > 4000) { armed = Date.now(); $("delete").textContent = "Tap again to delete"; setTimeout(() => { $("delete").textContent = "Delete recording"; }, 4000); return; }
-  try { await api(`/api/recordings/${current.id}`, { method: "DELETE" }); armed = 0; $("delete").textContent = "Delete recording"; show("home"); }
+  if (Date.now() - armed > 4000) { armed = Date.now(); $("delete").textContent = T().delAgain; setTimeout(() => { $("delete").textContent = T().del; }, 4000); return; }
+  try { await api(`/api/recordings/${current.id}`, { method: "DELETE" }); armed = 0; $("delete").textContent = T().del; show("home"); }
   catch (err) { say("result-error", err.message); }
 };
 
@@ -266,16 +405,16 @@ $("delete").onclick = async () => {
 async function loadAdmin() {
   const { testers, recent } = await api("/api/admin/summary");
   const pct = (a, b) => (b ? Math.round((100 * a) / b) + "%" : "–");
-  const head = ["Tester", "Recordings", "Scored", "Minutes", "Caught", "Missed", "False alarms", "Caught %", "False alarms per 5 min", "Avg wait"];
+  const head = T().cols;
   $("summary").replaceChildren(el("tr", {}, ...head.map((h) => el("th", { textContent: h }))),
     ...testers.filter((t) => !t.revokedAt || t.recordings).map((t) => el("tr", {}, ...[
       t.name, t.recordings, t.scored, (t.scoredSeconds / 60).toFixed(1), t.caught, t.missed, t.falseAlarms, pct(t.caught, t.caught + t.missed),
       t.scoredSeconds ? (t.falseAlarms / (t.scoredSeconds / 300)).toFixed(1) : "–", t.recordings ? t.avgWait.toFixed(1) + " s" : "–",
     ].map((c) => el("td", { textContent: c })))));
   $("testers").replaceChildren(...testers.filter((t) => !t.revokedAt).map((t) => el("li", {}, el("div", { className: "item" },
-    el("span", {}, t.name, el("span", { className: "sub", textContent: t.admin ? "Owner" : `Added ${when(t.createdAt)}` })),
-    t.admin ? "" : el("button", { className: "tag plain", type: "button", textContent: "Revoke passcode", onclick: async (e) => {
-      if (e.target.dataset.armed) { await post(`/api/admin/testers/${t.id}/revoke`); loadAdmin(); } else { e.target.dataset.armed = 1; e.target.textContent = "Tap again to revoke"; }
+    el("span", {}, t.name, el("span", { className: "sub", textContent: t.admin ? T().owner : T().added(when(t.createdAt)) })),
+    t.admin ? "" : el("button", { className: "tag plain", type: "button", textContent: T().revoke, onclick: async (e) => {
+      if (e.target.dataset.armed) { await post(`/api/admin/testers/${t.id}/revoke`); loadAdmin(); } else { e.target.dataset.armed = 1; e.target.textContent = T().revokeAgain; }
     } })))));
   $("recent").replaceChildren(...recent.map((r) => rowFor(r, true)));
 }
@@ -283,14 +422,14 @@ $("tester-form").onsubmit = async (e) => {
   e.preventDefault();
   try {
     const t = await post("/api/admin/testers", { name: $("tester-name").value });
-    $("tester-out").replaceChildren(`Passcode for ${t.name}: `, el("code", { textContent: t.passcode }), el("br"), "It is shown only this once, so send it to them now.");
+    $("tester-out").replaceChildren(T().passcodeFor(t.name), el("code", { textContent: t.passcode, dir: "ltr" }), el("br"), T().shownOnce);
     $("tester-out").hidden = false; $("tester-name").value = ""; loadAdmin();
   } catch (err) { $("tester-out").textContent = err.message; $("tester-out").hidden = false; }
 };
 
 // ---- Start ----------------------------------------------------------------------------------------------------------
 surahs = await (await fetch("/surahs.json")).json();
-fillPicker();
-setRec("idle");
+$("recorder").dataset.state = "idle";
 try { const m = await api("/api/me"); me = m.name ? m : null; } catch { me = null; }
+applyLang();
 show(me ? "home" : "login");
