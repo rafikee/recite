@@ -1,0 +1,132 @@
+# recite
+
+A private test page where a few people recite Quran from memory and see which words were wrong, so the
+check can be measured before anything goes into Muraja3a. Two models listen to each recording: Tilawa and Muaalem.
+
+**It is two programs on two machines.**
+
+| Part | Where it runs | What it does |
+|---|---|---|
+| `web/` | baradapi Pi, through Coolify (this repo's image) | The page, passcodes, a queue, results and feedback in SQLite. No audio. |
+| `engine/` | The Mac mini, natively, under launchd | Both models, one check at a time, and the recordings |
+
+The web app reaches the engine over Tailscale with a bearer token. The engine listens only on the mini's
+Tailscale address, so it is never reachable from the internet or the LAN. A push to `main` deploys only the
+web app. **Engine changes take effect when the engine is restarted on the mini**:
+`launchctl kickstart -k gui/$(id -u)/com.rafikee.recite-engine`.
+
+## The engine (Mac mini)
+
+- Code: `engine/server.mjs` (HTTP, Tilawa, the combining rules) and `engine/muaalem_worker.py` (Muaalem, started
+  as a child process and killed after 15 idle minutes, which is the only reliable way to get its 2.8 GB back).
+- launchd: `~/Library/LaunchAgents/com.rafikee.recite-engine.plist`. The source copy sits in `engine/` and is
+  gitignored because it holds machine paths and the tailnet address.
+- Models and the Python venv: `~/recite-checker` (Tilawa ONNX in `cache/`, the half-size Muaalem in
+  `muaalem-float16/`). **Never load the full-size Muaalem on this 8 GB machine**; it reached macOS's critical
+  memory level in testing.
+- Recordings, results, the token and the log: `~/recite-data/` (`recordings/`, `engine-token`, `logs/engine.log`).
+  Both folders are **outside the nightly backup on purpose**, so a recording a tester deletes is really gone.
+  Do not move them under `~/dev`, `~/.claude` or `~/.config`.
+- Memory: Tilawa about 0.5 GB always, Muaalem 2.8 GB while loaded. A warm check of a 20 second clip takes
+  1 to 1.5 s; the first one after Muaalem was unloaded takes about 8 s.
+- `GET /health`, `POST /warm`, `POST /check?surah=&from=&to=&id=` (audio as the body),
+  `GET|DELETE /recordings/<id>`. All need `Authorization: Bearer <token>`.
+
+```bash
+tail -20 ~/recite-data/logs/engine.log
+curl -s -H "Authorization: Bearer $(cat ~/recite-data/engine-token)" http://<mini tailscale ip>:8787/health
+```
+
+## Rules of the check
+
+Report Tilawa's confirmed `wrong_word`, `omitted_word`, `added_word`, `skipped_passage` and `short_vowel`; its
+other classes are tajweed and are ignored. Report a Muaalem difference when its margin is 5 or more. A stop is
+allowed after any word. Sound length is ignored. An isti'adha or basmala said before the passage is recognised
+and not counted. Ignored findings are saved with their margins in each result, so the cutoff can be reviewed.
+The rules were tuned on three clips and tested on three more, all in one voice; treat changes to them as
+experiments and rerun the six clips in `~/recite-checker/clips` against `~/recite-checker/results/` first.
+
+quran-transcript 0.11.0's own letter-to-sound `mappings` drift after the first word, so `muaalem_worker.py`
+finds each sound's word from the gaps the phonetizer leaves between words instead.
+
+## Privacy
+
+This repo and its image are public. Recordings, passcodes, tokens and models stay out of both. Nobody but the
+owner gets a passcode until he says so; he makes them himself on the Results page. All recordings are to be
+deleted when the test ends. Muaalem's QML 1.0 license needs the AI notice shown before first use and kept
+available (the passcode screen and About), no ads, and a full read of its terms before any public release.
+
+## Not built yet
+
+Splitting long recordings at pauses (Muaalem slows sharply on long audio and the stop search is quadratic),
+handling repeats and self-corrections, and testing fast recitation and 3 to 5 minute passages.
+
+## Deploying
+
+**`git push` to `main` is the deploy.** Nothing else. GitHub Actions builds a `linux/arm64`
+image, pushes it to `ghcr.io/rafikee/recite:latest`, and calls the Coolify API, which
+pulls the new image on the baradapi Pi and restarts the container.
+
+```bash
+~/.claude/skills/newapp/scripts/watch-deploy.sh recite     # follow the build + deploy
+~/.claude/skills/newapp/scripts/verify-app.sh recite fn7arjjymydeyfasbro2nr2h 8105
+```
+
+Roughly a minute end to end for a small image.
+
+**Don't watch "the latest run" and don't stop at a 200.** Both lie on a redeploy:
+
+- `gh run watch` with no run id (and `gh run list --limit 1`) takes the newest row, and
+  GitHub often hasn't created your run yet seconds after a push — so it reports the
+  *previous* commit's `completed success`. `watch-deploy.sh` keys on
+  `headSha == git rev-parse HEAD` instead, and waits when there's no run yet.
+- `curl https://recite.barada.dev/` returns 200 from the container you're replacing. `verify-app.sh`
+  compares GHCR's `:latest` digest against both the `:<HEAD sha>` tag and the digest the
+  running container was pulled from, which is what actually proves Coolify pulled. Run it
+  from inside this repo or it skips the HEAD half.
+
+**Never `docker build` on the Pi, and never deploy by hand.** Source builds peg the Pi's
+load past 20 and drop SSH; the whole pipeline exists to prevent that. If a deploy needs
+forcing without a code change:
+
+```bash
+gh workflow run build-and-deploy -R rafikee/recite
+```
+
+## This app's values
+
+| | |
+|---|---|
+| Public URL | `https://recite.barada.dev` |
+| Image | `ghcr.io/rafikee/recite:latest` (public) |
+| Coolify app UUID | `fn7arjjymydeyfasbro2nr2h` |
+| Ports | host `8105` → container `3000` |
+| Server | `baradapi` (Pi 5, `ssh baradapi`) |
+
+## Secrets and env vars
+
+`ENGINE_URL`, `ENGINE_TOKEN` (same value as `~/recite-data/engine-token` on the mini), `SESSION_SECRET` and
+`ADMIN_PASSCODE` (the owner's passcode; changing it replaces the old one at the next start). Data is the bind
+mount `/data/coolify/recite-data` → `/data` (`recite.db`), which the Pi's nightly backup covers.
+
+Never bake them into the image — it's public. Coolify injects env at runtime; set them
+through the Coolify UI at https://coolify.barada.dev, or the API
+(`/api/v1/applications/fn7arjjymydeyfasbro2nr2h/envs`), then redeploy.
+
+## When a deploy doesn't take
+
+```bash
+cd ~/dev/recite && ~/.claude/skills/newapp/scripts/verify-app.sh recite fn7arjjymydeyfasbro2nr2h 8105
+```
+
+Eight checks from the image outward; the first failure names the layer. Common ones: a 502
+with the container healthy means the host port isn't bound or the tunnel ingress is wrong;
+`running:unknown` in Coolify is normal for an app with no healthcheck; check 4 failing
+(container digest != GHCR `:latest`) means Coolify never pulled and the site is serving the
+old build behind a perfectly good 200 — re-trigger with
+`gh workflow run build-and-deploy -R rafikee/recite`.
+
+Full pipeline docs, including how this app was created and how to tear it down:
+`~/dev/new-app-runbook.md`. Changing the port or the hostname touches three places (Coolify
+`ports_mappings`, `/etc/cloudflared/config.yml` on the Pi, and the Cloudflare DNS record) —
+read that runbook before touching any of them.
