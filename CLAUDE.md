@@ -44,7 +44,9 @@ other classes are tajweed and are ignored. Report a Muaalem difference when its 
 recording of the owner's got four marks at margins 5 to 8.9. Across his scored recordings to that date, false alarms under 8 were
 at 5, 6, 7.2 and 7.4, and the lowest real catch on the six clips is 9.4; one real catch at 5.6 is lost. False alarms at 12 and
 12.5 remain, level with real قدير catches at 11 to 12, so the margin alone cannot separate those). A stop is
-allowed after any word. If the reciter stops before the end of the chosen passage, the check ends at the last
+allowed after any word, and reading on past the end of a verse without stopping is allowed too (added 2026-12-24: the check
+used to assume a stop at every verse end, so the owner connecting An-Nas 3 to 4, 4 to 5 and 5 to 6 got the next word marked
+each time; a verse-end stop is now dropped when the sounds fit better without it). If the reciter stops before the end of the chosen passage, the check ends at the last
 word said (the shortest prefix of the passage that explains the sounds better by two edits or more), and marks
 at or after that point are saved as ignored. Sound length is ignored. An isti'adha or basmala said before the passage is recognised
 and not counted. Ignored findings are saved with their margins in each result, so the cutoff can be reviewed.
