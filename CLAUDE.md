@@ -130,7 +130,7 @@ always plays the engine's copy, including right after a check (it used to play t
 full reply). Safari asks for audio in ranges and will not play a reply that cannot give them. Until 2026-12-25 the route streamed
 the engine's reply with no length and no ranges, and the owner could not play a 78 second recording on his iPhone; that became
 visible when the result screen started playing the server's copy right after a check. The web app fetches the file from the engine
-once and keeps the last four in memory for five minutes. This was fixed from the HTTP side only, not confirmed on an iPhone here.
+once and keeps the last four in memory for five minutes. The owner confirmed playback on his iPhone after the fix.
 
 ## Privacy
 
@@ -138,6 +138,20 @@ This repo and its image are public. Recordings, passcodes, tokens and models sta
 owner gets a passcode until he says so; he makes them himself on the Results page. All recordings are to be
 deleted when the test ends. Muaalem's QML 1.0 license needs the AI notice shown before first use and kept
 available (the passcode screen and About), no ads, and a full read of its terms before any public release.
+
+## What cutting one long recording showed (2026-12-25)
+
+The owner's 78 second As-Saffat 1 to 15 (AirPods, -19.7 dB mean, clean) got 12 marks: 4 real (he skipped verse 14) and 8 he scored
+as false alarms. Re-checking prefixes and verse-aligned pieces of the same audio (`/check?save=0`) showed five of the eight come and
+go with where the audio is cut (ٱلدُّنْيَا at margin 27.4, ٱلْأَعْلَىٰ 11.6, جَانِبٍ/دُحُورًا 8.2, لَّازِبٍ 8.9), and other words get marked
+instead in some cuts. Three are there in every cut: خَطِفَ, ٱلْخَطْفَةَ (Muaalem 10.2 and 20.7) and Tilawa's final vowel on عَجِبْتَ. So a
+mark that does not survive a second pass over a shorter piece is probably noise; checking twice and keeping what agrees is an
+untried idea, not a rule. One Muaalem difference at a word boundary is shown on both words (8:9 and 9:1 here), which counts one
+false alarm twice. The same file took 27 s to check the first time and 207 s on a re-run, past the engine's 180 s request timeout.
+
+Until 2026-12-25 every check of a passage that did not start at verse 1 crashed with "the check failed", and so did Al-Fatiha and
+At-Tawba from verse 1, because only a chapter's first verse carries the basmala text in quran-transcript and those two carry none.
+`plan()` in the worker now borrows it from 2:1. Nobody had tried such a passage before.
 
 ## Not built yet
 

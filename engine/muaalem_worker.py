@@ -132,7 +132,9 @@ def ll(lp, s):
 def plan(hk, ws, ends, ref, first):
     """The opening that was said, the last word that was said, and where the reciter stopped, for these heard sounds."""
     # An opening the reciter may have said first. Take the one that fits the heard sounds best, if any.
-    ista, basm = first.istiaatha_uthmani.split(), first.bismillah_uthmani.split()
+    # Only the first verse of a chapter carries the basmala's text, so a passage that starts later borrows it from 2:1.
+    # (Without this every check that did not start at verse 1 crashed, which nobody had tried before 2026-12-25.)
+    ista, basm = first.istiaatha_uthmani.split(), (first.bismillah_uthmani or Aya(2, 1).get().bismillah_uthmani or "").split()
     openings = [("none", []), ("basmala", basm), ("istiadha", ista), ("istiadha+basmala", ista + basm)]
     best = None
     for name, pre in openings:
