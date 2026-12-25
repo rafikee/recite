@@ -182,6 +182,9 @@ def check(req):
     for w in range(1, len(allw)):          # allow a stop after any word, if it explains the sounds better
         if w not in stops and (d := edits(key(text_for(allw, stops | {w})[0]), key(heard))) < best:
             best, stops = d, stops | {w}
+    for w in sorted(stops):                # reading on past the end of a verse is not a mistake either
+        if w - n0 in ends and (d := edits(key(text_for(allw, stops - {w})[0]), key(heard))) < best:
+            best, stops = d, stops - {w}
 
     ph, own = text_for(allw, stops, with_owners=True)
     R, H = runs(ph), runs(heard)
