@@ -68,8 +68,8 @@ Arabic by default with an English switch (`STR.ar`/`STR.en` in `web/public/app.j
 language only. In Arabic every number is shown as ١٢٣ (`num()`), and the verse boxes are text inputs that accept 123, ١٢٣
 or ۱۲۳ (`typed()`), so nobody has to switch keyboards. An Arabic range is written "١ إلى ٢" because "1–2" flips inside
 right-to-left text. The passage picker previews the start of the first verse and the end of the last from
-`web/public/q-<surah>.json`, one line each, fitted to the width. The result screen has a fixed bottom bar (score next
-word, done, finish later); delete is a small link below. Recording warns in the last 60 seconds of the 300 second limit.
+`web/public/q-<surah>.json`, one line each, fitted to the width. The result screen has a fixed bottom bar (next
+word, done, finish later); delete is a small link below, and a half-confirmed delete resets when the screen is left. Recording warns in the last 60 seconds of the 300 second limit.
 Going back and saying a phrase again is handled by the engine (see the rules); the page does not show where yet.
 
 **Mistake cards do not spell what was heard.** `hintsFor()` compares the expected and heard sound strings symbol by
@@ -85,6 +85,21 @@ test a release from a browser profile that loaded the previous one.
 
 Changing `ADMIN_PASSCODE` rewrites the existing owner's passcode in place. It used to create a second owner entry,
 which hid the owner's earlier recordings from his own list.
+
+**Words the Arabic uses, agreed with the owner on 2026-12-24** after he called the first wording poor: the checker is
+المصحّح (not المدقّق, a proofreader), a flagged word is a ملاحظة and is described as "ملوّنة" on the result (not معلَّمة,
+which reads as a woman teacher), answering the cards is تأكيد (not تقييم, which sounds like grading the reciter), reciting
+from memory is تسميع, and a tester is a مشارك. Hints name letters ("سُمعت ميم بدل الراء", "لم تُسمع الهمزة") through
+`LETTERS`, because a lone ه in quotes looks like the digit ٥. A card whose hint has no detail is titled "نطق غير واضح".
+Clock times (the timer, the players, time left) keep 0:02 digits in Arabic too, since the Arabic zero is a dot; a
+recording's length is written in words (`dur()`).
+
+**The start button has to be on the first screen of a phone** (the owner's request): the picker is one row (chapter,
+from, to) and a two-line preview, and the button's bottom edge sits near 376px on a 375 or 320 wide screen. Check that
+number after any change to the home screen. The result screen has its own player (`wirePlayer`, also used after
+recording), the Quran text is centred with a tinted, underlined word per flag, and once a recording is confirmed its
+headline is the outcome (confirmed mistakes and false alarms). When at least 5 words and more than half of the words
+said are flagged, a notice offers to record again. The owner's page shows a card per participant, not a table.
 
 The owner found the first Arabic layout too small to read ("field titles are so small"), so the stylesheet has a type
 scale at the top and nothing a person reads is under 15px; field titles are 17px bold in the ink colour, not muted.

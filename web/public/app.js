@@ -4,119 +4,127 @@ const MAX_SECONDS = 300;
 let me = null, surahs = [], current = null, selected = null;
 
 // ---- Language -------------------------------------------------------------------------------------------------------
+// Arabic counts: one, two, 3 to 10 with the plural, 11 and up with the singular.
+const arCount = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : n % 100 >= 3 && n % 100 <= 10 ? `${arNum(n)} ${few}` : `${arNum(n)} ${many}`);
+const LETTERS = { ء: "همزة", أ: "همزة", إ: "همزة", ؤ: "همزة", ئ: "همزة", آ: "همزة", ب: "باء", ة: "تاء", ت: "تاء", ث: "ثاء", ج: "جيم", ح: "حاء", خ: "خاء", د: "دال", ذ: "ذال",
+  ر: "راء", ز: "زاي", س: "سين", ش: "شين", ص: "صاد", ض: "ضاد", ط: "طاء", ظ: "ظاء", ع: "عين", غ: "غين", ف: "فاء", ق: "قاف", ك: "كاف", ل: "لام", م: "ميم", ن: "نون", ه: "هاء", و: "واو", ى: "ألف", ي: "ياء" };
 const STR = {
   en: {
     brand: "Recite", switchTo: "العربية", results: "Results", about: "About", back: "‹ Back",
     loginTitle: "Recite from memory, then see which words to look at again.", passcode: "Your passcode",
-    notice1: "<strong>Before you start.</strong> The results come from AI models and can be wrong in both directions. This is a practice aid, not a replacement for a teacher.",
+    notice1: "<strong>Before you start.</strong> The results come from AI models and can be wrong: a correct word may be flagged, and a real mistake may be missed. This is a practice aid, not a replacement for a teacher.",
     notice2: "Your recordings are saved for this test so the checker can be measured, and all of them are deleted when the test ends. You can delete any of yours at any time.",
-    understand: "I understand, continue", surah: "Surah", from: "From ayah", to: "To ayah", starts: "Starts with", ends: "Ends with",
-    pickerHint: (s) => `${s.ayahs} ayahs · up to ${MAX_SECONDS / 60} minutes of recording`, homeTitle: "What will you recite?",
+    understand: "I understand, continue", surah: "Surah", from: "From", to: "To", starts: "Start", ends: "End",
     start: "Start reciting", stop: "Stop", again: "Record again", check: "Check it", checking: "Checking…",
-    slow: "Still checking. The checker was asleep, or the recording is long.", yours: "Your recordings",
-    reciting: (p) => `Reciting ${p} from memory`,
-    ready: "Checker is ready", waking: "Checker is waking up, about 10 seconds", asleep: "Checker is asleep, waking it up",
-    offline: "Checker is offline right now. You can try again later.", busy: "Checker is busy with another recording",
+    slow: "Still checking. A long recording takes longer.", yours: "Your recordings",
+    reciting: (p) => `Reciting ${p}`, recHint: "Press Stop when you finish.", reviewHint: "Listen if you like, then send it to be checked.",
+    ready: "Checker is ready", waking: "Checker is getting ready, about 10 seconds", asleep: "Starting the checker…",
+    offline: "The checker is stopped right now. Try again later.", busy: "Checker is busy with another recording",
     noRecorder: "This browser cannot record audio. Try Safari or Chrome.",
     micBlocked: "The microphone is blocked. Allow microphone access for this site in your browser settings, then try again.",
     noConnection: "No connection. Check your internet and try again.", wrong: "Something went wrong.",
-    marked: (n) => (n ? `${n} marked` : "nothing marked"), scoredTag: "Scored", needsScoring: "Needs scoring",
-    recorded: (t) => `${t} recorded`, wordsMarked: (n) => `${n} word${n > 1 ? "s" : ""} marked`, clean: "No mistakes found",
-    stoppedEarly: "You stopped before the end, so the grey words were not checked.",
-    hintScored: "Scored. You can still change your answers.",
-    hintMarks: "Tap each marked word and say whether the checker was right. If it missed a mistake, tap that word too.",
-    hintClean: "If you did make a mistake, tap that word to report it. Then press Done scoring.",
-    done: "Done scoring", scoredDone: "Scored ✓", scoreMore: (n) => `Score ${n} more word${n > 1 ? "s" : ""}`,
-    del: "Delete recording", delAgain: "Tap again to delete", close: "Close",
-    later: "Finish later", backHome: "Back to recordings", scoreNext: (n) => `Score next word (${n} left)`,
+    marked: (n) => (n ? `${n} flagged` : "nothing flagged"), needsScoring: "To confirm",
+    dur: (s) => { s = Math.max(1, Math.floor(s)); const m = Math.floor(s / 60), r = s % 60; return [m ? `${m} min` : "", r ? `${r} sec` : ""].filter(Boolean).join(" "); },
+    wordsMarked: (n) => `${n} word${n > 1 ? "s" : ""} to look at again`, clean: "No mistakes found",
+    outcome: (m, f) => `Confirmed mistakes: ${m} · False alarms: ${f}`,
+    stoppedEarly: "You stopped before the end of the passage, so the grey words were not checked.",
+    hintScored: "Confirmed. You can still change your answers.",
+    hintMarks: "Tap each coloured word and confirm whether you made a mistake on it. If you made a mistake on a word that is not coloured, tap it too.",
+    hintClean: "If you did make a mistake on a word, tap it. Then press Done.",
+    unclear: "Most of this recording was flagged, so it was probably unclear or too fast.", redoThis: "Record it again",
+    done: "Done", scoreNext: (n) => `Next word (${n} left)`,
+    del: "Delete recording", delAgain: "Tap again to confirm", close: "Close",
+    later: "Finish later", backHome: "Back to recordings",
     timeLeft: (t) => `${t} left, then it stops by itself`,
-    kMissed: "Word not said", kAdded: "Extra word said here", kWord: "Wrong word", kTashkil: "Wrong tashkil", kSound: "Wrong letter or sound",
-    youReported: "You reported a mistake here", notMarked: "Not marked", notHeard: "This word was not heard.",
-    right: "My mistake", rightSub: "The checker was right", falseAlarm: "Not a mistake", falseSub: "I said it correctly",
-    listen: "Play the recording", pause: "Pause",
+    kMissed: "Word not heard", kAdded: "Extra word", kWord: "Wrong word", kTashkil: "Wrong vowel", kSound: "Wrong letter", kUnclear: "Unclear pronunciation",
+    youReported: "You reported a mistake here", notMarked: "Nothing flagged on this word", notHeard: "This word was not heard.",
+    q: "Did you make a mistake on this word?", right: "Yes, I did", falseAlarm: "No, I said it correctly",
+    listen: "Listen", pause: "Pause", letter: (c) => c,
     har: { fatha: "fatha", damma: "damma", kasra: "kasra" }, long: { alif: "long a (ا)", ya: "long ee (ي)", waw: "long oo (و)" },
     hint: {
       swap: (h, e) => `Heard ${h} in place of ${e}.`, swapHar: (h, e, c) => `Heard a ${h} in place of the ${e} on\u00A0${c}.`,
       swapLong: (h, e, c) => `Heard a ${h} in place of the ${e} after\u00A0${c}.`, drop: (e) => `Did not hear ${e}.`,
       dropHar: (e, c) => `Did not hear the ${e} on\u00A0${c}.`, dropLong: (e, c) => `Did not hear the ${e} after\u00A0${c}.`,
-      extra: (h) => `Heard an extra ${h}.`, generic: "This word did not sound right.", other: "It sounded like a different word.",
+      extra: (h) => `Heard an extra ${h}.`, generic: "This word was not heard clearly.", other: "A different word was heard in its place.",
     },
-    iMissed: "I made a mistake here", iMissedSub: "The checker missed it", reported: "Reported as missed", undo: "Tap to undo",
-    adminTitle: "Results by tester",
-    adminHint: "Only recordings marked “Done scoring” count. Caught is mistakes the checker marked and the tester confirmed, out of all confirmed and reported-missed mistakes.",
-    cols: ["Tester", "Recordings", "Scored", "Minutes", "Caught", "Missed", "False alarms", "Caught %", "False alarms per 5 min", "Avg wait"],
-    testers: "Testers", allRecordings: "All recordings", newTester: "New tester's name", makePasscode: "Make passcode", owner: "Owner",
+    iMissed: "I made a mistake on this word", iMissedSub: "The checker did not flag it", reported: "Reported", undo: "Tap to undo",
+    adminTitle: "Results by participant",
+    adminHint: "Only confirmed recordings count. Caught is mistakes the checker flagged and the participant confirmed.",
+    cols: ["Participant", "Recordings", "Confirmed", "Minutes", "Caught", "Missed", "False alarms", "Caught %", "False alarms per 5 min", "Avg wait"],
+    testers: "Participants", allRecordings: "All recordings", newTester: "New participant's name", makePasscode: "Make passcode", owner: "Owner",
     added: (d) => `Added ${d}`, revoke: "Revoke passcode", revokeAgain: "Tap again to revoke",
     passcodeFor: (n) => `Passcode for ${n}: `, shownOnce: "It is shown only this once, so send it to them now.",
-    aboutTitle: "About this test", signOut: "Sign out", credits: "Credits",
+    aboutTitle: "About this test", signOut: "Sign out", credits: "Sources and licenses",
     aboutBody: [
-      "You recite a passage from memory. Two AI models listen to the recording, and words that sounded wrong, missing or added are marked. It checks words, letters and tashkil. It does not check tajweed.",
-      "<strong>The results come from AI and can be wrong.</strong> A marked word may have been right, and a real mistake may be missed. This is a practice aid, not a replacement for a teacher.",
+      "You recite a passage from memory. Two AI models listen to the recording, and words that sounded wrong, missing or added are coloured. It checks words, letters and vowels. It does not check tajweed.",
+      "<strong>The results come from AI and can be wrong.</strong> A flagged word may have been right, and a real mistake may be missed. This is a practice aid, not a replacement for a teacher.",
       "Recordings are saved for this test so the checker can be measured, and all of them are deleted when it ends. You can delete any of yours from its result page.",
-      "After each check, please tap each marked word to say whether it was right, tap any word the checker missed, and press Done scoring. That feedback is the whole point of the test.",
+      "After each check, please tap each coloured word to confirm whether you made a mistake, tap any word you got wrong that was not coloured, and press Done. That confirmation is the whole point of the test.",
     ],
     creditsText: 'Recitation models: <a href="https://github.com/yazinsai/tilawa" rel="noopener">Tilawa</a> (MIT license) and <a href="https://pypi.org/project/quran-muaalem/" rel="noopener">Quran Muaalem</a> by Abdullah Aml (QML 1.0 license).<br>Quran text: <a href="https://tanzil.net" rel="noopener">Tanzil</a>.<br>Typefaces: Amiri Quran and IBM Plex Sans Arabic (SIL Open Font License).',
     server: {},
   },
   ar: {
-    brand: "تلاوة", switchTo: "English", results: "النتائج", about: "حول", back: "› رجوع",
-    loginTitle: "اقرأ من حفظك، ثم انظر أيّ الكلمات تحتاج إلى مراجعة.", passcode: "رمز الدخول",
-    notice1: "<strong>قبل أن تبدأ.</strong> النتائج تصدر عن نماذج ذكاء اصطناعي وقد تخطئ في الاتجاهين. هذه وسيلة للتدرّب وليست بديلاً عن المعلّم.",
-    notice2: "تُحفظ تسجيلاتك خلال هذه التجربة لقياس دقة المدقّق، وتُحذف كلها عند انتهائها. ويمكنك حذف أيّ تسجيل لك في أيّ وقت.",
-    understand: "فهمت، تابع", surah: "السورة", from: "من الآية", to: "إلى الآية", starts: "تبدأ بـ", ends: "تنتهي بـ",
-    pickerHint: (s) => `عدد آياتها ${num(s.ayahs)} · التسجيل حتى ${num(MAX_SECONDS / 60)} دقائق`, homeTitle: "ماذا ستقرأ؟",
-    start: "ابدأ التلاوة", stop: "إيقاف", again: "أعد التسجيل", check: "دقّق التلاوة", checking: "جارٍ التدقيق…",
-    slow: "ما زال التدقيق جارياً. كان المدقّق نائماً أو أن التسجيل طويل.", yours: "تسجيلاتك",
-    reciting: (p) => `تلاوة ${p} من الحفظ`,
-    ready: "المدقّق جاهز", waking: "المدقّق يستيقظ، نحو ١٠ ثوانٍ", asleep: "المدقّق نائم، جارٍ إيقاظه",
-    offline: "المدقّق غير متصل الآن. حاول لاحقاً.", busy: "المدقّق مشغول بتسجيل آخر",
+    brand: "تلاوة", switchTo: "English", results: "النتائج", about: "عن التجربة", back: "› رجوع",
+    loginTitle: "سمِّع من حفظك، واعرف الكلمات التي تحتاج إلى مراجعة.", passcode: "رمز الدخول",
+    notice1: "<strong>قبل أن تبدأ.</strong> النتائج من نماذج ذكاء اصطناعي وقد تخطئ: قد تنبّه على كلمة صحيحة، وقد يفوتها خطأ. هذه وسيلة للتدرّب وليست بديلاً عن المعلّم.",
+    notice2: "تُحفظ تسجيلاتك خلال هذه التجربة لقياس دقة المصحّح، وتُحذف كلها عند انتهائها. ويمكنك حذف أيّ تسجيل لك في أيّ وقت.",
+    understand: "فهمت، ادخل", surah: "السورة", from: "من الآية", to: "إلى الآية", starts: "البداية", ends: "النهاية",
+    start: "ابدأ التسميع", stop: "إيقاف", again: "أعد التسجيل", check: "صحِّح تلاوتي", checking: "جارٍ التصحيح…",
+    slow: "ما زال التصحيح جارياً، قد يستغرق التسجيل الطويل وقتاً أكثر.", yours: "تسجيلاتك",
+    reciting: (p) => `تسميع ${p}`, recHint: "اضغط «إيقاف» عند الانتهاء.", reviewHint: "استمع إن شئت، ثم أرسل التسجيل للتصحيح.",
+    ready: "المصحّح جاهز", waking: "المصحّح يستعدّ، نحو ١٠ ثوانٍ", asleep: "جارٍ تشغيل المصحّح…",
+    offline: "المصحّح متوقف الآن. حاول لاحقاً.", busy: "المصحّح مشغول بتسجيل آخر",
     noRecorder: "هذا المتصفح لا يستطيع تسجيل الصوت. جرّب Safari أو Chrome.",
     micBlocked: "الميكروفون محجوب. اسمح لهذا الموقع باستخدام الميكروفون من إعدادات المتصفح ثم حاول مرة أخرى.",
     noConnection: "لا يوجد اتصال. تحقق من الإنترنت وحاول مرة أخرى.", wrong: "حدث خطأ ما.",
-    marked: (n) => (n ? `${num(n)} معلَّمة` : "لا شيء معلَّم"), scoredTag: "تم التقييم", needsScoring: "بحاجة إلى تقييم",
-    recorded: (t) => `مدة التسجيل ${t}`, wordsMarked: (n) => (n === 1 ? "كلمة واحدة معلَّمة" : n === 2 ? "كلمتان معلَّمتان" : n <= 10 ? `${num(n)} كلمات معلَّمة` : `${num(n)} كلمة معلَّمة`), clean: "لم يُعثر على أخطاء",
-    stoppedEarly: "توقفتَ قبل النهاية، فالكلمات الرمادية لم تُدقَّق.",
-    hintScored: "تم التقييم. يمكنك تغيير إجاباتك متى شئت.",
-    hintMarks: "اضغط على كل كلمة معلَّمة وبيّن هل أخطأتَ فيها حقاً. وإن فاته خطأ فاضغط على تلك الكلمة أيضاً.",
-    hintClean: "إن كنت أخطأت في كلمة فاضغط عليها للإبلاغ عنها، ثم اضغط «انتهيت من التقييم».",
-    done: "انتهيت من التقييم", scoredDone: "تم التقييم ✓", scoreMore: (n) => (n === 1 ? "بقيت كلمة واحدة للتقييم" : n === 2 ? "بقيت كلمتان للتقييم" : `بقيت ${num(n)} كلمات للتقييم`),
-    del: "حذف التسجيل", delAgain: "اضغط مرة أخرى للحذف", close: "إغلاق",
-    later: "أكمل لاحقاً", backHome: "العودة إلى التسجيلات", scoreNext: (n) => `قيّم الكلمة التالية (بقي ${num(n)})`,
+    marked: (n) => (n ? arCount(n, "ملاحظة واحدة", "ملاحظتان", "ملاحظات", "ملاحظة") : "بلا ملاحظات"), needsScoring: "بانتظار تأكيدك",
+    dur: (s) => { s = Math.max(1, Math.floor(s)); const m = Math.floor(s / 60), r = s % 60, M = m ? arCount(m, "دقيقة", "دقيقتان", "دقائق", "دقيقة") : "", S = r ? arCount(r, "ثانية واحدة", "ثانيتان", "ثوانٍ", "ثانية") : ""; return M && S ? `${M} و${S}` : M || S; },
+    wordsMarked: (n) => arCount(n, "كلمة واحدة تحتاج", "كلمتان تحتاجان", "كلمات تحتاج", "كلمة تحتاج") + " إلى مراجعة", clean: "لم نجد أخطاء",
+    outcome: (m, f) => `الأخطاء المؤكَّدة: ${num(m)} · التنبيهات الخاطئة: ${num(f)}`,
+    stoppedEarly: "توقفتَ قبل نهاية المقطع، والكلمات الرمادية لم تُصحَّح.",
+    hintScored: "تم التأكيد. يمكنك تغيير إجاباتك متى شئت.",
+    hintMarks: "اضغط على كل كلمة ملوّنة وأكّد: هل أخطأتَ فيها؟ وإن أخطأتَ في كلمة لم تُلوَّن فاضغط عليها.",
+    hintClean: "إن أخطأتَ في كلمة فاضغط عليها، ثم اضغط «انتهيت».",
+    unclear: "معظم كلمات هذا التسجيل عليها ملاحظات، فلعلّه غير واضح أو سريع جداً.", redoThis: "أعد التسجيل",
+    done: "انتهيت", scoreNext: (n) => `الكلمة التالية (بقي ${num(n)})`,
+    del: "حذف التسجيل", delAgain: "اضغط ثانيةً لتأكيد الحذف", close: "إغلاق",
+    later: "أكمل لاحقاً", backHome: "العودة إلى التسجيلات",
     timeLeft: (t) => `بقي ${t} ثم يتوقف التسجيل تلقائياً`,
-    kMissed: "كلمة لم تُقرأ", kAdded: "كلمة زائدة هنا", kWord: "كلمة خاطئة", kTashkil: "خطأ في التشكيل", kSound: "خطأ في حرف أو صوت",
-    youReported: "أبلغتَ عن خطأ هنا", notMarked: "غير معلَّمة", notHeard: "لم تُسمع هذه الكلمة.",
-    right: "أخطأتُ", rightSub: "أصاب المدقّق", falseAlarm: "لم أخطئ", falseSub: "قرأتها صحيحة",
-    listen: "استمع إلى التسجيل", pause: "إيقاف مؤقت",
-    har: { fatha: "فتحة", damma: "ضمة", kasra: "كسرة" }, long: { alif: "ألف المد", ya: "ياء المد", waw: "واو المد" },
+    kMissed: "كلمة لم تُسمع", kAdded: "كلمة زائدة", kWord: "كلمة خاطئة", kTashkil: "خطأ في الحركة", kSound: "خطأ في حرف", kUnclear: "نطق غير واضح",
+    youReported: "أبلغتَ عن خطأ هنا", notMarked: "لا ملاحظة على هذه الكلمة", notHeard: "لم تُسمع هذه الكلمة.",
+    q: "هل أخطأتَ في هذه الكلمة؟", right: "نعم، أخطأتُ", falseAlarm: "لا، قرأتُها صحيحة",
+    listen: "استمع", pause: "إيقاف مؤقت", letter: (c) => LETTERS[c] ?? c,
+    har: { fatha: "فتحة", damma: "ضمة", kasra: "كسرة" }, long: { alif: "الألف", ya: "الياء", waw: "الواو" },
     hint: {
-      swap: (h, e) => `سمعنا «${h}» مكان «${e}».`, swapHar: (h, e, c) => `سمعنا ${h} مكان ال${e} على «${c}».`,
-      swapLong: (h, e, c) => `سمعنا ${h} مكان ${e} بعد «${c}».`, drop: (e) => `لم نسمع «${e}».`,
-      dropHar: (e, c) => `لم نسمع ال${e} على «${c}».`, dropLong: (e, c) => `لم نسمع ${e} بعد «${c}».`,
-      extra: (h) => `سمعنا «${h}» زائدة.`, generic: "لم تُسمع هذه الكلمة كما ينبغي.", other: "سمعنا كلمة أخرى مكانها.",
+      swap: (h, e) => `سُمعت ${h} بدل ال${e}.`, swapHar: (h, e, c) => `سُمعت ${h} بدل ال${e} على ال${c}.`,
+      swapLong: (h, e, c) => `سُمع مدّ ب${h} بدل المدّ ب${e} بعد ال${c}.`, drop: (e) => `لم تُسمع ال${e}.`,
+      dropHar: (e, c) => `لم تُسمع ${e} ال${c}.`, dropLong: (e, c) => `لم يُسمع مدّ ${e} بعد ال${c}.`,
+      extra: (h) => `سُمعت ${h} زائدة.`, generic: "لم تُسمع هذه الكلمة بوضوح.", other: "سُمعت كلمة أخرى مكانها.",
     },
-    iMissed: "أخطأتُ هنا", iMissedSub: "فات المدقّقَ هذا الخطأ", reported: "أُبلغ عنها", undo: "اضغط للتراجع",
-    adminTitle: "النتائج حسب المختبِر",
-    adminHint: "تُحتسب فقط التسجيلات التي انتهى تقييمها. «المكتشَف» هو الأخطاء التي علّمها المدقّق وأكّدها المختبِر، من مجموع الأخطاء المؤكَّدة والفائتة.",
-    cols: ["المختبِر", "التسجيلات", "المقيَّمة", "الدقائق", "المكتشَف", "الفائت", "تنبيهات خاطئة", "نسبة الاكتشاف", "تنبيهات خاطئة لكل ٥ دقائق", "متوسط الانتظار"],
-    testers: "المختبِرون", allRecordings: "كل التسجيلات", newTester: "اسم المختبِر الجديد", makePasscode: "أنشئ رمزاً", owner: "المالك",
+    iMissed: "أخطأتُ في هذه الكلمة", iMissedSub: "ولم ينبّه عليها المصحّح", reported: "تم الإبلاغ", undo: "اضغط للتراجع",
+    adminTitle: "النتائج حسب المشارك",
+    adminHint: "تُحتسب فقط التسجيلات التي تم تأكيدها. «المكتشَف» هو الأخطاء التي نبّه عليها المصحّح وأكّدها المشارك.",
+    cols: ["المشارك", "التسجيلات", "المؤكَّدة", "الدقائق", "المكتشَف", "الفائت", "تنبيهات خاطئة", "نسبة الاكتشاف", "تنبيهات خاطئة لكل ٥ دقائق", "متوسط الانتظار"],
+    testers: "المشاركون", allRecordings: "كل التسجيلات", newTester: "اسم المشارك الجديد", makePasscode: "أنشئ رمزاً", owner: "المالك",
     added: (d) => `أُضيف ${d}`, revoke: "إلغاء الرمز", revokeAgain: "اضغط مرة أخرى للإلغاء",
     passcodeFor: (n) => `رمز ${n}: `, shownOnce: "يظهر هذه المرة فقط، فأرسله إليه الآن.",
-    aboutTitle: "عن هذه التجربة", signOut: "تسجيل الخروج", credits: "شكر وتقدير",
+    aboutTitle: "عن هذه التجربة", signOut: "تسجيل الخروج", credits: "المصادر والتراخيص",
     aboutBody: [
-      "تقرأ مقطعاً من حفظك، فيستمع نموذجان من الذكاء الاصطناعي إلى التسجيل وتُعلَّم الكلمات التي بدت خاطئة أو ساقطة أو زائدة. يدقّق الكلمات والحروف والتشكيل، ولا يدقّق أحكام التجويد.",
-      "<strong>النتائج تصدر عن الذكاء الاصطناعي وقد تخطئ.</strong> قد تكون الكلمة المعلَّمة صحيحة، وقد يفوته خطأ حقيقي. هذه وسيلة للتدرّب وليست بديلاً عن المعلّم.",
-      "تُحفظ التسجيلات خلال هذه التجربة لقياس دقة المدقّق، وتُحذف كلها عند انتهائها. ويمكنك حذف أيّ تسجيل لك من صفحة نتيجته.",
-      "بعد كل تدقيق، اضغط على كل كلمة معلَّمة لتبيّن هل كان التعليم صحيحاً، واضغط على أيّ كلمة فاتت المدقّق، ثم اضغط «انتهيت من التقييم». هذا التقييم هو الغاية من التجربة.",
+      "تسمِّع مقطعاً من حفظك، فيستمع نموذجان من الذكاء الاصطناعي إلى التسجيل، وتُلوَّن الكلمات التي سُمعت خطأً أو سقطت أو زِيدت. يُصحَّح نطق الكلمات والحروف والحركات، ولا تُصحَّح أحكام التجويد.",
+      "<strong>النتائج من الذكاء الاصطناعي وقد تخطئ.</strong> قد يُنبَّه على كلمة صحيحة، وقد يفوته خطأ حقيقي. هذه وسيلة للتدرّب وليست بديلاً عن المعلّم.",
+      "تُحفظ التسجيلات خلال هذه التجربة لقياس دقة المصحّح، وتُحذف كلها عند انتهائها. ويمكنك حذف أيّ تسجيل لك من صفحة نتيجته.",
+      "بعد كل تصحيح، اضغط على كل كلمة ملوّنة وأكّد هل أخطأتَ فيها، واضغط على أيّ كلمة أخطأتَ فيها ولم تُلوَّن، ثم اضغط «انتهيت». هذا التأكيد هو الغاية من التجربة.",
     ],
-    creditsText: 'نموذجا التلاوة:<br><a href="https://github.com/yazinsai/tilawa" rel="noopener"><bdi>Tilawa</bdi></a> برخصة <bdi>MIT</bdi><br><a href="https://pypi.org/project/quran-muaalem/" rel="noopener"><bdi>Quran Muaalem</bdi></a> لعبد الله أمل، برخصة <bdi>QML 1.0</bdi><br>نص القرآن: <a href="https://tanzil.net" rel="noopener"><bdi>Tanzil</bdi></a><br>الخطان: <bdi>Amiri Quran</bdi> و<bdi>IBM Plex Sans Arabic</bdi>، برخصة <bdi>SIL</bdi> المفتوحة',
+    creditsText: 'نموذجا التلاوة:<br><a href="https://github.com/yazinsai/tilawa" rel="noopener"><bdi>Tilawa</bdi></a> برخصة <bdi>MIT</bdi><br><a href="https://pypi.org/project/quran-muaalem/" rel="noopener"><bdi>Quran Muaalem</bdi></a> لعبد الله أمل، برخصة <bdi>QML 1.0</bdi><br>نص القرآن: <a href="https://tanzil.net" rel="noopener"><bdi>Tanzil</bdi></a><br>الخطّان، وكلاهما برخصة <bdi>SIL</bdi> المفتوحة:<br><bdi>Amiri Quran</bdi><br><bdi>IBM Plex Sans Arabic</bdi>',
     server: {
       "That passcode is not right.": "رمز الدخول غير صحيح.", "Too many tries. Wait a few minutes.": "محاولات كثيرة. انتظر بضع دقائق.",
       "Enter your passcode first.": "أدخل رمز الدخول أولاً.", "That recording is too large.": "التسجيل كبير جداً.",
-      "Pick a passage first.": "اختر مقطعاً أولاً.", "The checker is busy. Try again in a minute.": "المدقّق مشغول. حاول بعد دقيقة.",
-      "Nothing was recorded.": "لم يُسجَّل شيء.", "The check failed. Try recording again.": "فشل التدقيق. أعد التسجيل.",
+      "Pick a passage first.": "اختر مقطعاً أولاً.", "The checker is busy. Try again in a minute.": "المصحّح مشغول. حاول بعد دقيقة.",
+      "Nothing was recorded.": "لم يُسجَّل شيء.", "The check failed. Try recording again.": "تعذّر التصحيح. أعد التسجيل.",
       "That recording is gone.": "هذا التسجيل لم يعد موجوداً.", "Could not delete it right now. Try again later.": "تعذّر الحذف الآن. حاول لاحقاً.",
-      "The audio is not available.": "الصوت غير متاح.", "Give the tester a name.": "أدخل اسم المختبِر.",
-      "The checker is offline right now. Your recording was not sent. Try again later.": "المدقّق غير متصل الآن ولم يُرسَل تسجيلك. حاول لاحقاً.",
+      "The audio is not available.": "الصوت غير متاح.", "Give the tester a name.": "أدخل اسم المشارك.",
+      "The checker is offline right now. Your recording was not sent. Try again later.": "المصحّح متوقف الآن ولم يُرسَل تسجيلك. حاول لاحقاً.",
       "Something went wrong.": "حدث خطأ ما.",
     },
   },
@@ -125,9 +133,10 @@ let lang = localStorage.getItem("lang") === "en" ? "en" : "ar";      // Arabic u
 const T = () => STR[lang];
 const STATIC = { "#lang": "switchTo", "#nav-admin": "results", "#nav-about": "about", "#v-login h1": "loginTitle", "label[for=passcode]": "passcode",
   "#login-form button": "understand", "label[for=surah]": "surah", "label[for=from]": "from", "label[for=to]": "to", "#redo": "again", "#check": "check",
-  "#history-wrap h2": "yours", "#sheet-close": "close", "#later": "later", "#v-admin h1": "adminTitle", "#admin-hint": "adminHint", "#h-testers": "testers",
+  "#history-wrap h2": "yours", "#sheet-close": "close", "#later": "later", "#v-admin h1": "adminTitle", "#rec-hint": "recHint", "#review-hint": "reviewHint",
+  "#unclear-text": "unclear", "#unclear-redo": "redoThis", "#sheet-q": "q", "#admin-hint": "adminHint", "#h-testers": "testers",
   "#h-recent": "allRecordings", "#tester-form button": "makePasscode", "#v-about h1": "aboutTitle", "#h-credits": "credits", "#logout": "signOut",
-  "#home-title": "homeTitle", "#preview-start dt": "starts", "#preview-end dt": "ends" };
+  "#preview-start dt": "starts", "#preview-end dt": "ends" };
 function applyLang() {
   document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   const t = T();
@@ -158,10 +167,11 @@ const say = (id, msg) => { $(id).textContent = msg || ""; $(id).hidden = !msg; }
 const arNum = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
 function num(n) { return lang === "ar" ? arNum(n) : String(n); }
 const typed = (v) => parseInt(String(v).replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x6F0).replace(/\D/g, ""), 10) || 0;
-const clock = (s) => num(`${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`);
+// Clock times keep 0:02 digits in both languages: the Arabic zero is a dot, so ٠:٠٢ reads as dots and a colon.
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 // In Arabic a range is written with a word, because "1–2" flips to "2–1" inside right-to-left text.
-const passageName = (r) => { const s = surahs[r.surah - 1];
-  return lang === "ar" ? `سورة ${s?.ar ?? num(r.surah)} ${r.fromAyah === r.toAyah ? num(r.fromAyah) : `${num(r.fromAyah)} إلى ${num(r.toAyah)}`}`
+const passageName = (r, long) => { const s = surahs[r.surah - 1];
+  return lang === "ar" ? `سورة ${s?.ar ?? num(r.surah)}${r.fromAyah === r.toAyah ? `، الآية ${num(r.fromAyah)}` : long ? `، من الآية ${num(r.fromAyah)} إلى ${num(r.toAyah)}` : ` ${num(r.fromAyah)} إلى ${num(r.toAyah)}`}`
     : `${s?.en ?? "Surah " + r.surah} ${r.fromAyah === r.toAyah ? r.fromAyah : r.fromAyah + "–" + r.toAyah}`; };
 const when = (iso) => new Date(iso).toLocaleString(lang === "ar" ? "ar-u-nu-arab" : "en", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -172,6 +182,7 @@ function show(view) {
   $("nav-admin").hidden = !me?.admin;
   closeSheet();
   if (view !== "result") { $("result-audio").pause(); }
+  armed = 0; $("delete").textContent = T().del;            // a half-confirmed delete never carries over to another recording
   window.scrollTo(0, 0);
   if (view === "home") { loadHistory(); pollEngine(true); if (surahs.length && recState() === "idle") preview(); }
   if (view === "admin") loadAdmin();
@@ -206,7 +217,6 @@ function fixPicker(changed) {
   let a = clamp(f), b = clamp(t);
   if (b < a) { if (changed === "from") b = a; else a = b; }
   f.value = num(a); t.value = num(b);
-  $("picker-hint").textContent = T().pickerHint(s);
   localStorage.setItem("passage", JSON.stringify({ surah: s.n, from: a, to: b }));
   preview();
 }
@@ -263,18 +273,19 @@ async function pollEngine(wake) {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) pollEngine(true); });
 
 // ---- Recording ------------------------------------------------------------------------------------------------------
-let rec = null, chunks = [], stream = null, startedAt = 0, tick = null, blob = null, wake = null;
+let rec = null, chunks = [], stream = null, startedAt = 0, tick = null, blob = null, wake = null, recordedSeconds = 0;
 const recState = () => $("recorder").dataset.state;
 function setRec(state) {
   $("recorder").dataset.state = state;
   $("picker").hidden = state !== "idle";
   $("history-wrap").hidden = state !== "idle" || !$("history").children.length;
-  $("engine-status").hidden = state === "recording";
-  $("timer").hidden = $("reciting-label").hidden = state !== "recording";
+  $("engine-status").hidden = state !== "idle";
+  $("timer").hidden = $("reciting-label").hidden = $("rec-hint").hidden = state !== "recording";
   if (state !== "recording") { $("time-left").hidden = true; $("timer").classList.remove("low"); }
   $("record").hidden = state === "review" || state === "checking";
   $("record-label").textContent = state === "recording" ? T().stop : T().start;
   $("review").hidden = state !== "review";
+  if (state === "review") paintReviewPlayer();
   $("checking").hidden = state !== "checking";
   $("nav").hidden = !me || state === "recording";
   if (state === "idle" && surahs.length && !$("v-home").hidden) preview();        // the preview is sized when it is visible
@@ -303,12 +314,16 @@ async function startRecording() {
     stream.getTracks().forEach((t) => t.stop());
     blob = new Blob(chunks, { type: (rec.mimeType || type || "audio/mp4").split(";")[0] });
     $("playback").src = URL.createObjectURL(blob);
+    recordedSeconds = (Date.now() - startedAt) / 1000;
+    const p = passage();
+    $("review-title").textContent = passageName({ surah: p.surah, fromAyah: p.from, toAyah: p.to });
+    $("review-meta").textContent = T().dur(recordedSeconds);
     setRec("review");
   };
   rec.start(1000);
   startedAt = Date.now();
   const p = passage();
-  $("reciting-label").textContent = T().reciting(passageName({ surah: p.surah, fromAyah: p.from, toAyah: p.to }));
+  $("reciting-label").textContent = T().reciting(passageName({ surah: p.surah, fromAyah: p.from, toAyah: p.to }, true));
   $("timer").textContent = "0:00";
   tick = setInterval(() => {
     const s = (Date.now() - startedAt) / 1000;
@@ -347,8 +362,8 @@ $("check").onclick = async () => {
 
 // ---- History --------------------------------------------------------------------------------------------------------
 const rowFor = (r, showTester) => el("li", {}, el("button", { className: "item", type: "button", onclick: () => loadResult(r.id) },
-  el("span", {}, passageName(r), el("span", { className: "sub", textContent: `${showTester ? r.tester + " · " : ""}${when(r.createdAt)} · ${T().marked(r.marked)}` })),
-  el("span", { className: "tag" + (r.scoredAt ? "" : " todo"), textContent: r.scoredAt ? T().scoredTag : T().needsScoring })));
+  el("span", {}, passageName(r), el("span", { className: "sub", textContent: `${showTester ? r.tester + " · " : ""}${when(r.createdAt)} · ${T().marked(r.marked).replaceAll(" ", "\u00A0")}` })),
+  r.scoredAt ? el("span", { className: "go", textContent: lang === "ar" ? "‹" : "›", ariaHidden: "true" }) : el("span", { className: "tag", textContent: T().needsScoring })));
 async function loadHistory() {
   try {
     const rows = await api("/api/recordings");
@@ -366,6 +381,7 @@ function kindLabel(m) {
   if (m.kind === "missed") return T().kMissed;
   if (m.kind === "added") return T().kAdded;
   if (m.kind === "wrong word") return T().kWord;
+  const hs = hintsFor(m); if (!hs.length || hs[0] === T().hint.generic) return T().kUnclear;      // no detail to give, so no claim about what kind it was
   if (m.kind === "tashkil" || (m.expectedSounds && m.heardSounds && m.expectedSounds.replace(HARAKAT, "") === m.heardSounds.replace(HARAKAT, ""))) return T().kTashkil;
   return T().kSound;
 }
@@ -401,14 +417,14 @@ function hintsFor(m) {
   if (!ops.length || ops.length > 2) return [h.generic];
   const out = [];
   for (const o of ops) {
-    const ke = o.e && kindOf(o.e), kh = o.h && kindOf(o.h), c = before(o.at);
-    if (ke === "letter" && kh === "letter") out.push(h.swap(o.h, o.e));
+    const L = T().letter, ke = o.e && kindOf(o.e), kh = o.h && kindOf(o.h), b = before(o.at), c = b && L(b);
+    if (ke === "letter" && kh === "letter") out.push(h.swap(L(o.h), L(o.e)));
     else if (ke === "short" && kh === "short" && c) out.push(h.swapHar(T().har[SHORT[o.h]], T().har[SHORT[o.e]], c));
     else if (ke === "long" && kh === "long" && c) out.push(h.swapLong(T().long[LONG[o.h]], T().long[LONG[o.e]], c));
-    else if (ke === "letter" && !o.h) out.push(h.drop(o.e));
+    else if (ke === "letter" && !o.h) out.push(h.drop(L(o.e)));
     else if (ke === "short" && !o.h && c) out.push(h.dropHar(T().har[SHORT[o.e]], c));
     else if (ke === "long" && !o.h && c) out.push(h.dropLong(T().long[LONG[o.e]], c));
-    else if (kh === "letter" && !o.e) out.push(h.extra(o.h));
+    else if (kh === "letter" && !o.e) out.push(h.extra(L(o.h)));
     else return [h.generic];
   }
   return out;
@@ -419,26 +435,27 @@ function openResult(r) {
   current.marks = new Map(r.result.mistakes.map((m) => [key(m.ayah, m.word), m]));
   current.fb = new Map((r.feedback ?? []).map((f) => [key(f.ayah, f.word), f.verdict]));
   show("result");
-  const audio = $("result-audio");
-  audio.hidden = false; audio.src = r.localAudio ?? `/api/recordings/${r.id}/audio`;
+  $("result-audio").src = r.localAudio ?? `/api/recordings/${r.id}/audio`;
   say("result-error");
   headResult();
 }
 function headResult() {                                  // everything on the result screen that is worded, so a language switch can redo it
   const r = current;
   $("result-title").textContent = passageName(r);
-  $("result-meta").textContent = `${r.tester && !r.mine ? r.tester + " · " : ""}${when(r.createdAt)} · ${T().recorded(clock(r.result.timing?.audioSeconds ?? 0))}`;
+  $("result-meta").textContent = `${r.tester && !r.mine ? r.tester + " · " : ""}${when(r.createdAt)} · ${T().dur(r.result.timing?.audioSeconds ?? 0)}`;
+  paintResultPlayer();
   $("delete").parentElement.hidden = !r.mine;
   draw();
 }
 function draw() {
   const r = current, stop = r.result.stoppedEarlyAt;
-  let unsaid = false;
+  let unsaid = false, said = 0;
   const kids = [];
   for (const a of r.result.ayahs) {
     a.words.forEach((text, i) => {
       const w = i + 1, k = key(a.ayah, w), mark = r.marks.get(k), v = r.fb.get(k);
       if (stop && a.ayah === stop.ayah && w === stop.word) unsaid = true;
+      if (!unsaid) said++;
       const cls = ["w", mark ? (v === "right" ? "right" : v === "false_alarm" ? "false" : "flag") : v === "missed" ? "missed" : unsaid ? "unsaid" : "", selected === k ? "sel" : ""].join(" ");
       kids.push(el("span", { className: cls, textContent: text, role: "button", tabIndex: 0, onclick: () => openSheet(a.ayah, w, text) }), " ");
     });
@@ -446,9 +463,11 @@ function draw() {
   }
   $("mushaf").replaceChildren(...kids);
   const n = r.marks.size, left = [...r.marks.keys()].filter((k) => !r.fb.has(k)).length;
-  const v = $("result-verdict");
-  v.className = "verdict" + (n ? "" : " clean");
-  v.textContent = n ? T().wordsMarked(n) : T().clean;
+  const v = $("result-verdict"), verdicts = [...r.fb.values()], mistakes = verdicts.filter((x) => x === "right" || x === "missed").length;
+  // Before confirming: how many words to look at. After: how it came out.
+  v.className = "verdict" + (r.scoredAt ? (mistakes ? " done" : " clean") : n ? "" : " clean");
+  v.textContent = r.scoredAt ? (mistakes || n ? T().outcome(mistakes, verdicts.filter((x) => x === "false_alarm").length) : T().clean) : n ? T().wordsMarked(n) : T().clean;
+  $("result-unclear").hidden = !(r.mine && !r.scoredAt && n >= 5 && n > said / 2);
   const bits = [];
   if (stop) bits.push(T().stoppedEarly);
   if (r.mine) bits.push(r.scoredAt ? T().hintScored : n ? T().hintMarks : T().hintClean);
@@ -462,14 +481,16 @@ function openSheet(ayah, word, text) {
   const r = current, k = key(ayah, word), mark = r.marks.get(k), v = r.fb.get(k);
   selected = k;
   $("sheet-word").textContent = text;
+  $("sheet-kind").classList.toggle("plain", !mark);
   $("sheet-kind").textContent = mark ? kindLabel(mark) : v === "missed" ? T().youReported : T().notMarked;
   const d = $("sheet-detail"); d.replaceChildren();
-  if (mark) d.append(...(mark.kind === "missed" ? [T().notHeard] : mark.kind === "added" ? [] : hintsFor(mark)).map((t) => el("li", { textContent: t })));
+  if (mark) d.append(...(mark.kind === "missed" ? [T().notHeard] : mark.kind === "added" ? [] : hintsFor(mark).length ? hintsFor(mark) : [T().hint.generic]).map((t) => el("li", { textContent: t })));
   d.hidden = !d.children.length;
   playLabel();
   const b = $("sheet-buttons"); b.replaceChildren();
-  const pick = (verdict, cls, label, sub) => el("button", { type: "button", className: `pick ${cls}${v === verdict ? " on" : ""}`, onclick: () => setVerdict(ayah, word, text, v === verdict ? null : verdict) }, label, el("small", { textContent: sub }));
-  if (r.mine && mark) b.append(pick("right", "right", T().right, T().rightSub), pick("false_alarm", "false", T().falseAlarm, T().falseSub));
+  const pick = (verdict, cls, label, sub) => el("button", { type: "button", className: `pick ${cls}${v === verdict ? " on" : ""}`, onclick: () => setVerdict(ayah, word, text, v === verdict ? null : verdict) }, label, ...(sub ? [el("small", { textContent: sub })] : []));
+  $("sheet-q").hidden = !(r.mine && mark);
+  if (r.mine && mark) b.append(pick("right", "right", T().right), pick("false_alarm", "false", T().falseAlarm));
   else if (r.mine) b.append(pick("missed", "missed", v === "missed" ? T().reported : T().iMissed, v === "missed" ? T().undo : T().iMissedSub));
   $("sheet").hidden = false;
   document.body.classList.add("sheet-open");
@@ -479,7 +500,7 @@ function openSheet(ayah, word, text) {
 function closeSheet() { selected = null; $("sheet").hidden = true; document.body.classList.remove("sheet-open"); if (current && !$("v-result").hidden) draw(); }
 $("sheet-close").onclick = closeSheet;
 // The card covers the player, so it has its own button for the same recording.
-function playLabel() { $("sheet-play").textContent = $("result-audio").paused ? "▶  " + T().listen : "❚❚  " + T().pause; }
+function playLabel() { $("sheet-play").textContent = $("result-audio").paused ? T().listen : T().pause; }
 $("sheet-play").onclick = () => { const a = $("result-audio"); a.paused ? a.play().catch(() => {}) : a.pause(); };
 for (const ev of ["play", "pause", "ended"]) $("result-audio").addEventListener(ev, playLabel);
 async function setVerdict(ayah, word, text, verdict) {
@@ -495,6 +516,26 @@ async function setVerdict(ayah, word, text, verdict) {
   }
   openSheet(ayah, word, text);
 }
+// One player for both screens: a button, a bar and the time. Some browsers report no length for a fresh recording,
+// so each player is given the length the page already knows.
+function wirePlayer(box, audio, known) {
+  const btn = box.querySelector(".play"), bar = box.querySelector("input"), time = box.querySelector(".ptime");
+  const dur = () => (isFinite(audio.duration) && audio.duration > 0 ? audio.duration : known() || 0);
+  const paint = () => {
+    btn.dataset.state = audio.paused ? "play" : "pause"; btn.setAttribute("aria-label", audio.paused ? T().listen : T().pause);
+    const d = dur(), at = Math.min(audio.currentTime || 0, d || Infinity);
+    bar.value = d ? Math.round((1000 * at) / d) : 0; time.textContent = `${clock(at)} / ${clock(d)}`;
+  };
+  btn.onclick = () => (audio.paused ? audio.play().catch(() => {}) : audio.pause());
+  bar.oninput = () => { const d = dur(); if (d) audio.currentTime = (d * bar.value) / 1000; };
+  for (const ev of ["play", "pause", "ended", "timeupdate", "loadedmetadata", "durationchange", "emptied"]) audio.addEventListener(ev, paint);
+  return paint;
+}
+const paintResultPlayer = wirePlayer($("result-player"), $("result-audio"), () => current?.result.timing?.audioSeconds);
+const paintReviewPlayer = wirePlayer($("review-player"), $("playback"), () => recordedSeconds);
+$("unclear-redo").onclick = () => {            // back to the picker with the same passage chosen
+  $("surah").value = current.surah; $("from").value = current.fromAyah; $("to").value = current.toAyah; fixPicker(); show("home");
+};
 $("later").onclick = () => show(me?.admin && !current.mine ? "admin" : "home");
 $("scored").onclick = async () => {
   if (!current.mine || current.scoredAt) return show(current.mine ? "home" : "admin");
@@ -515,11 +556,11 @@ async function loadAdmin() {
   const { testers, recent } = await api("/api/admin/summary");
   const pct = (a, b) => (b ? Math.round((100 * a) / b) + "%" : "–");
   const head = T().cols;
-  $("summary").replaceChildren(el("tr", {}, ...head.map((h) => el("th", { textContent: h }))),
-    ...testers.filter((t) => !t.revokedAt || t.recordings).map((t) => el("tr", {}, ...[
-      t.name, t.recordings, t.scored, (t.scoredSeconds / 60).toFixed(1), t.caught, t.missed, t.falseAlarms, pct(t.caught, t.caught + t.missed),
-      t.scoredSeconds ? (t.falseAlarms / (t.scoredSeconds / 300)).toFixed(1) : "–", t.recordings ? t.avgWait.toFixed(1) + " s" : "–",
-    ].map((c, i) => el("td", { textContent: i ? num(c) : c })))));
+  $("summary").replaceChildren(...testers.filter((t) => !t.revokedAt || t.recordings).map((t) => {
+    const cells = [t.recordings, t.scored, (t.scoredSeconds / 60).toFixed(1), t.caught, t.missed, t.falseAlarms, pct(t.caught, t.caught + t.missed),
+      t.scoredSeconds ? (t.falseAlarms / (t.scoredSeconds / 300)).toFixed(1) : "–", t.recordings ? t.avgWait.toFixed(1) + " s" : "–"];
+    return el("div", {}, el("h3", { textContent: t.name }), el("dl", {}, ...cells.flatMap((c, i) => [el("dt", { textContent: head[i + 1] }), el("dd", { textContent: num(c), dir: "ltr" })])));
+  }));
   $("testers").replaceChildren(...testers.filter((t) => !t.revokedAt).map((t) => el("li", {}, el("div", { className: "item" },
     el("span", {}, t.name, el("span", { className: "sub", textContent: t.admin ? T().owner : T().added(when(t.createdAt)) })),
     t.admin ? "" : el("button", { className: "tag plain", type: "button", textContent: T().revoke, onclick: async (e) => {

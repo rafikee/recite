@@ -43,30 +43,30 @@
   <!-- Pick and record -->
   <section id="v-home" class="view" hidden>
     <div class="card" id="picker">
-      <h1 id="home-title"></h1>
-      <div class="field">
-        <label for="surah">Surah</label>
-        <select id="surah"></select>
-      </div>
-      <div class="row">
-        <div class="field"><label for="from">From ayah</label><input id="from" type="text" inputmode="numeric" autocomplete="off" maxlength="3" value="1"></div>
-        <div class="field"><label for="to">To ayah</label><input id="to" type="text" inputmode="numeric" autocomplete="off" maxlength="3" value="1"></div>
+      <div class="pick-row">
+        <div class="field grow"><label for="surah">Surah</label><select id="surah"></select></div>
+        <div class="field num"><label for="from">From</label><input id="from" type="text" inputmode="numeric" autocomplete="off" maxlength="3" value="1"></div>
+        <div class="field num"><label for="to">To</label><input id="to" type="text" inputmode="numeric" autocomplete="off" maxlength="3" value="1"></div>
       </div>
       <dl class="preview" id="preview" hidden>
-        <div id="preview-start"><dt>Starts</dt><dd lang="ar" dir="rtl"></dd></div>
-        <div id="preview-end"><dt>Ends</dt><dd lang="ar" dir="rtl"></dd></div>
+        <div id="preview-start"><dt>Start</dt><dd lang="ar" dir="rtl"></dd></div>
+        <div id="preview-end"><dt>End</dt><dd lang="ar" dir="rtl"></dd></div>
       </dl>
-      <p class="hint" id="picker-hint"></p>
     </div>
 
     <div class="recorder" id="recorder" data-state="idle">
-      <p class="status" id="engine-status"></p>
-      <p class="timer" id="timer" hidden>0:00</p>
-      <p class="left" id="time-left" hidden></p>
       <p class="reciting" id="reciting-label" hidden></p>
+      <p class="timer" id="timer" dir="ltr" hidden>0:00</p>
+      <p class="left" id="time-left" hidden></p>
       <button class="record" id="record" type="button"><span class="dot" aria-hidden="true"></span><span id="record-label">Start reciting</span></button>
-      <div id="review" hidden>
-        <audio id="playback" controls preload="metadata"></audio>
+      <p class="rec-hint" id="rec-hint" hidden></p>
+      <p class="status" id="engine-status"></p>
+      <div class="card review" id="review" hidden>
+        <p class="review-title" id="review-title"></p>
+        <p class="meta" id="review-meta"></p>
+        <div class="player" id="review-player" dir="ltr"><button class="play" type="button"></button><input type="range" min="0" max="1000" value="0"><span class="ptime"></span></div>
+        <audio id="playback" preload="metadata" hidden></audio>
+        <p class="hint" id="review-hint"></p>
         <div class="row">
           <button class="ghost" id="redo" type="button">Record again</button>
           <button class="primary" id="check" type="button">Check it</button>
@@ -89,16 +89,21 @@
       <h1 id="result-title"></h1>
       <p class="meta" id="result-meta"></p>
     </div>
+    <div class="player" id="result-player" dir="ltr"><button class="play" type="button"></button><input type="range" min="0" max="1000" value="0"><span class="ptime"></span></div>
+    <audio id="result-audio" preload="none" hidden></audio>
     <p class="verdict" id="result-verdict"></p>
     <p class="hint" id="result-hint"></p>
+    <div class="unclear" id="result-unclear" hidden>
+      <p id="unclear-text"></p>
+      <button class="ghost" id="unclear-redo" type="button"></button>
+    </div>
     <div class="mushaf" id="mushaf" lang="ar" dir="rtl"></div>
-    <audio id="result-audio" controls preload="none" hidden></audio>
     <p class="error" id="result-error" role="alert" hidden></p>
     <p class="delete-wrap"><button class="linkish danger" id="delete" type="button">Delete recording</button></p>
     <div class="finish" id="finish">
       <div class="finish-body">
         <button class="ghost" id="later" type="button">Finish later</button>
-        <button class="primary" id="scored" type="button">Done scoring</button>
+        <button class="primary" id="scored" type="button">Done</button>
       </div>
     </div>
 
@@ -107,9 +112,12 @@
         <p class="sheet-word" id="sheet-word" lang="ar" dir="rtl"></p>
         <p class="sheet-kind" id="sheet-kind"></p>
         <ul class="hints" id="sheet-detail"></ul>
-        <button class="replay" id="sheet-play" type="button"></button>
+        <p class="sheet-q" id="sheet-q"></p>
         <div class="row" id="sheet-buttons"></div>
-        <button class="ghost small" id="sheet-close" type="button">Close</button>
+        <div class="sheet-foot">
+          <button class="replay" id="sheet-play" type="button"></button>
+          <button class="replay muted" id="sheet-close" type="button">Close</button>
+        </div>
       </div>
     </div>
   </section>
@@ -119,7 +127,7 @@
     <button class="back" type="button" data-go="home">‹ Back</button>
     <h1>Results by tester</h1>
     <p class="hint" id="admin-hint"></p>
-    <div class="table-wrap"><table id="summary"></table></div>
+    <div class="stats" id="summary"></div>
     <h2 id="h-testers">Testers</h2>
     <ul class="list" id="testers"></ul>
     <form id="tester-form" class="row">
