@@ -126,6 +126,12 @@ The listen-before-sending player plays a copy the page makes itself (`loudPrevie
 original plays. Playwright's WebKit cannot decode AAC, so that step can only be tested there with WAV input. The result screen
 always plays the engine's copy, including right after a check (it used to play the quiet local recording then).
 
+**The audio route answers byte ranges** (`/api/recordings/<id>/audio`: 206 with `content-range`, and a `content-length` on the
+full reply). Safari asks for audio in ranges and will not play a reply that cannot give them. Until 2026-12-25 the route streamed
+the engine's reply with no length and no ranges, and the owner could not play a 78 second recording on his iPhone; that became
+visible when the result screen started playing the server's copy right after a check. The web app fetches the file from the engine
+once and keeps the last four in memory for five minutes. This was fixed from the HTTP side only, not confirmed on an iPhone here.
+
 ## Privacy
 
 This repo and its image are public. Recordings, passcodes, tokens and models stay out of both. Nobody but the

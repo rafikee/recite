@@ -4,7 +4,6 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { mkdirSync, readFileSync } from "node:fs";
 import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
-import { Readable } from "node:stream";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,6 +21,7 @@ const MAX_BYTES = 40 * 1024 * 1024;
 const MAX_WAITING = 3;
 const DAY = 86400_000;
 const log = (...a) => console.log(new Date().toISOString(), ...a);
+const audioKept = new Map();        // recording id -> { buf, type, at }, the last few played
 
 // ---- Database, opened on first use ----------------------------------------------------------------------------------
 let _db;
@@ -184,14 +184,28 @@ async function api(req, res, url) {
       const r = await engine(`/recordings/${row.id}`, { method: "DELETE" });   // the audio goes first; if the mini is off, nothing is deleted
       if (!r.ok) throw fail(502, "Could not delete it right now. Try again later.");
       d.prepare("DELETE FROM recordings WHERE id = ?").run(row.id);
+      audioKept.delete(row.id);
       log(`deleted ${row.id} by ${me.name}`);
       return send(res, 200, {});
     }
     if (m[2] === "/audio" && req.method === "GET") {
-      const r = await engine(`/recordings/${row.id}`, {}, 20_000);
-      if (!r.ok) throw fail(r.status === 404 ? 404 : 502, "The audio is not available.");
-      res.writeHead(200, { "content-type": r.headers.get("content-type") ?? "application/octet-stream", "cache-control": "private, no-store" });
-      return Readable.fromWeb(r.body).pipe(res);
+      // Safari, and so every iPhone, asks for audio in byte ranges and will not play a reply that cannot give them, so
+      // the whole file is fetched once, kept for a few minutes, and served with its length and any range asked for.
+      let a = audioKept.get(row.id);
+      if (!a || Date.now() - a.at > 300_000) {
+        const r = await engine(`/recordings/${row.id}`, {}, 60_000);
+        if (!r.ok) throw fail(r.status === 404 ? 404 : 502, "The audio is not available.");
+        a = { buf: Buffer.from(await r.arrayBuffer()), type: r.headers.get("content-type") ?? "application/octet-stream", at: Date.now() };
+        audioKept.delete(row.id); audioKept.set(row.id, a);
+        while (audioKept.size > 4) audioKept.delete(audioKept.keys().next().value);
+      }
+      const size = a.buf.length, head = { "content-type": a.type, "cache-control": "private, no-store", "accept-ranges": "bytes" };
+      const rg = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+      if (!rg || (!rg[1] && !rg[2])) { res.writeHead(200, { ...head, "content-length": size }); return res.end(a.buf); }
+      const from = rg[1] ? Number(rg[1]) : Math.max(0, size - Number(rg[2])), to = rg[1] && rg[2] ? Math.min(Number(rg[2]), size - 1) : size - 1;
+      if (from >= size || from > to) { res.writeHead(416, { "content-range": `bytes */${size}` }); return res.end(); }
+      res.writeHead(206, { ...head, "content-range": `bytes ${from}-${to}/${size}`, "content-length": to - from + 1 });
+      return res.end(a.buf.subarray(from, to + 1));
     }
     if (!mine) throw fail(403, "Only the person who recorded it can score it.");
     if (m[2] === "/feedback" && req.method === "POST") {
