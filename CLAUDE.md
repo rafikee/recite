@@ -153,6 +153,16 @@ Until 2026-12-25 every check of a passage that did not start at verse 1 crashed 
 At-Tawba from verse 1, because only a chapter's first verse carries the basmala text in quran-transcript and those two carry none.
 `plan()` in the worker now borrows it from 2:1. Nobody had tried such a passage before.
 
+Trial the same day, test only (`save=0`, nothing changed in the checker): nine of the owner's scored recordings were cut at
+pauses that fall on verse ends, each piece checked alone, and a mark kept only when the piece marked the same word. Of 37 marks
+(18 real, 19 false alarms) that kept 15 real and 6 false and dropped 3 real and 13 false. All three lost catches were cases where
+the piece marked a different word of the same verse. Pieces took 94 s in total against 55 s for the nine full checks. Which false
+alarms drop changes with where the cuts fall, so the numbers are soft: one voice, 37 marks.
+
+**A check of about 78 seconds of audio thrashes the mini's memory.** The same file took 27 s once and 191 to 207 s three times,
+with about 2.2 million swap-ins and as many swap-outs during one check and the worker's threads all waiting; a 67 second prefix
+took 8 s. Pieces of that recording took 33 s in total. Splitting long audio fixes the time whatever is decided about two passes.
+
 ## Not built yet
 
 Splitting long recordings at pauses (Muaalem slows sharply on long audio and the stop search is quadratic),
