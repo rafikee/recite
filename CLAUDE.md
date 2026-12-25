@@ -116,9 +116,15 @@ engine makes `<id>.play.m4a` the first time a recording is played (rumble and hi
 limited) and serves that; `?original=1` on the engine's `/recordings/<id>` gives the untouched file, which is what the
 check always reads. Level does not matter to the check: eight quiet recordings re-checked 27 to 37 dB louder on
 2026-12-24 gave the same marks on six and one extra mark on two fast ones, and adding noise reduction before the check
-made the fast ones worse (7 marks became 10), so **do not clean audio before checking**. `?mic=voice` on the page turns
-the phone's echo cancellation and noise suppression on for one visit, to compare; the default stays raw until that
-comparison has been made on a real iPhone. The listen-before-sending preview still plays the raw quiet recording.
+made the fast ones worse (7 marks became 10), so **do not clean audio before checking**. The page always records with the
+phone's echo cancellation and noise suppression off. A `?mic=voice` switch that turned them on was tried on 2026-12-24 and removed
+the same day: on the owner's iPhone it gave 9 marks on Al-Mulk 1 to 4 against 1 for a raw take, and 8 against 3 in a car. A
+recording made through a car's Bluetooth hands-free microphone has nothing above 4 kHz whatever the page asks for; squeezing
+eight clean recordings to that bandwidth changed their marks by 0 to 2, and the owner said not to tune for car audio.
+The listen-before-sending player plays a copy the page makes itself (`loudPreview()` in `app.js`: decode, bring the voice to about
+-20 dB with at most 40 dB of gain, limit, 16-bit WAV); the recording that is sent is untouched, and if decoding fails the quiet
+original plays. Playwright's WebKit cannot decode AAC, so that step can only be tested there with WAV input. The result screen
+always plays the engine's copy, including right after a check (it used to play the quiet local recording then).
 
 ## Privacy
 

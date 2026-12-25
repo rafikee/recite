@@ -301,10 +301,9 @@ async function startRecording() {
   say("home-error");
   fixPicker();
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return say("home-error", T().noRecorder);
-  // The phone's own voice clean-up is off by default so the checker hears the raw microphone. On an iPhone that also
-  // makes the recording very quiet. Opening the page with ?mic=voice turns the clean-up on, to compare the two.
-  const voice = new URLSearchParams(location.search).get("mic") === "voice";
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: voice, noiseSuppression: voice, autoGainControl: true } }); }
+  // The phone's own voice clean-up stays off so the checker hears the raw microphone: recordings made with it on got
+  // more false marks. On an iPhone that also makes the recording very quiet, which loudPreview() makes up for.
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
   catch { return say("home-error", T().micBlocked); }
   const type = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported(t));
   rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 96000 } : {});
@@ -314,6 +313,7 @@ async function startRecording() {
     stream.getTracks().forEach((t) => t.stop());
     blob = new Blob(chunks, { type: (rec.mimeType || type || "audio/mp4").split(";")[0] });
     $("playback").src = URL.createObjectURL(blob);
+    loudPreview(blob);
     recordedSeconds = (Date.now() - startedAt) / 1000;
     const p = passage();
     $("review-title").textContent = passageName({ surah: p.surah, fromAyah: p.from, toAyah: p.to });
@@ -338,6 +338,36 @@ async function startRecording() {
   navigator.wakeLock?.request("screen").then((w) => { if (recState() === "recording") wake = w; else w.release(); }).catch(() => {});   // keep the screen on if the browser allows
   api("/api/engine", { method: "POST" }).catch(() => {});      // have the checker warm by the time they finish
 }
+// What the microphone gave can be 30 dB under a normal recording, so the listen-before-sending player gets a copy
+// brought up to a speaking level. The recording that is sent stays untouched. If any step fails the quiet one plays.
+async function loudPreview(of) {
+  try {
+    const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext, RATE = 44100;
+    const data = await new Promise(async (ok, fail) => {       // the promise form is missing in older Safari
+      const p = new Off(1, 1, RATE).decodeAudioData(await of.arrayBuffer(), ok, fail); p?.then?.(ok, fail);
+    });
+    const x = data.getChannelData(0), n = Math.floor(data.sampleRate / 20), levels = [];
+    for (let i = 0; i + n <= x.length; i += n) { let e = 0; for (let j = i; j < i + n; j++) e += x[j] * x[j]; levels.push(Math.sqrt(e / n)); }
+    levels.sort((a, b) => a - b);
+    const voice = levels[Math.floor(levels.length * 0.9)] || 0;          // the level of the louder moments, which are the voice
+    const gain = Math.min(100, 0.1 / Math.max(voice, 1e-5));             // aim near -20 dB, and never more than 40 dB up
+    if (gain < 1.5) return;
+    const ctx = new Off(1, Math.ceil(data.duration * RATE), RATE), src = ctx.createBufferSource();
+    const hp = ctx.createBiquadFilter(), g = ctx.createGain(), lim = ctx.createDynamicsCompressor();
+    src.buffer = data; hp.type = "highpass"; hp.frequency.value = 80; g.gain.value = gain;
+    lim.threshold.value = -8; lim.knee.value = 4; lim.ratio.value = 20; lim.attack.value = 0.003; lim.release.value = 0.15;
+    src.connect(hp); hp.connect(g); g.connect(lim); lim.connect(ctx.destination); src.start();
+    const y = (await ctx.startRendering()).getChannelData(0), wav = new DataView(new ArrayBuffer(44 + y.length * 2));
+    const put = (at, text) => [...text].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)));
+    put(0, "RIFF"); wav.setUint32(4, 36 + y.length * 2, true); put(8, "WAVEfmt "); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true);
+    wav.setUint16(22, 1, true); wav.setUint32(24, RATE, true); wav.setUint32(28, RATE * 2, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true);
+    put(36, "data"); wav.setUint32(40, y.length * 2, true);
+    for (let i = 0; i < y.length; i++) wav.setInt16(44 + i * 2, Math.max(-1, Math.min(1, y[i])) * 32767, true);
+    const a = $("playback");
+    if (blob !== of || !a.paused || a.currentTime > 0) return;           // they recorded again, or are already listening
+    const quiet = a.src; a.src = URL.createObjectURL(new Blob([wav], { type: "audio/wav" })); URL.revokeObjectURL(quiet);
+  } catch {}
+}
 function stopRecording() {
   clearInterval(tick);
   wake?.release().catch(() => {}); wake = null;
@@ -353,7 +383,8 @@ $("check").onclick = async () => {
   $("checking-label").textContent = T().checking;
   try {
     const r = await api(`/api/check?surah=${p.surah}&from=${p.from}&to=${p.to}`, { method: "POST", headers: { "content-type": blob.type || "audio/mp4" }, body: blob });
-    r.mine = true; r.localAudio = $("playback").src;
+    r.mine = true;
+    URL.revokeObjectURL($("playback").src); $("playback").removeAttribute("src");
     blob = null; setRec("idle");
     openResult(r);
   } catch (err) { setRec("review"); say("home-error", err.message); }
@@ -435,7 +466,7 @@ function openResult(r) {
   current.marks = new Map(r.result.mistakes.map((m) => [key(m.ayah, m.word), m]));
   current.fb = new Map((r.feedback ?? []).map((f) => [key(f.ayah, f.word), f.verdict]));
   show("result");
-  $("result-audio").src = r.localAudio ?? `/api/recordings/${r.id}/audio`;
+  $("result-audio").src = `/api/recordings/${r.id}/audio`;       // the checker's copy, which is at a normal loudness
   say("result-error");
   headResult();
 }
