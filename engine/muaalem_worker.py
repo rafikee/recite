@@ -129,6 +129,115 @@ def ll(lp, s):
                                          blank=0, reduction="sum").item()
 
 
+def plan(hk, ws, ends, ref, first):
+    """The opening that was said, the last word that was said, and where the reciter stopped, for these heard sounds."""
+    # An opening the reciter may have said first. Take the one that fits the heard sounds best, if any.
+    ista, basm = first.istiaatha_uthmani.split(), first.bismillah_uthmani.split()
+    openings = [("none", []), ("basmala", basm), ("istiadha", ista), ("istiadha+basmala", ista + basm)]
+    best = None
+    for name, pre in openings:
+        e = {len(pre) + x for x in ends} | {len(pre)} | ({len(ista)} if name == "istiadha+basmala" else set())
+        e.discard(len(pre) + len(ws))
+        e.discard(0)
+        d = edits(key(text_for(pre + ws, e)[0]), hk)
+        if best is None or d < best[0]:
+            best = (d, name, pre, e)
+    best, opening, pre, stops = best
+    n0 = len(pre)
+
+    # Stopping before the end is not a mistake. Find the last word that was said: the shortest passage that
+    # explains the heard sounds clearly better than the whole one does. Everything after it is left unchecked.
+    said, cut = len(ws), best
+    for n in range(len(ws) - 1, 0, -1):
+        d = edits(key(text_for(pre + ws[:n], {s for s in stops if s < n0 + n})[0]), hk)
+        if d + 2 <= cut:
+            said, cut = n, d
+    stopped_early = None
+    if said < len(ws):
+        stopped_early = {"ayah": ref[said][0], "word": ref[said][1]}
+        best, stops = cut, {s for s in stops if s < n0 + said}
+    allw = pre + ws[:said]
+
+    for w in range(1, len(allw)):          # allow a stop after any word, if it explains the sounds better
+        if w not in stops and (d := edits(key(text_for(allw, stops | {w})[0]), hk)) < best:
+            best, stops = d, stops | {w}
+    for w in sorted(stops):                # reading on past the end of a verse is not a mistake either
+        if w - n0 in ends and (d := edits(key(text_for(allw, stops - {w})[0]), hk)) < best:
+            best, stops = d, stops - {w}
+    return opening, pre, stops, said, stopped_early
+
+
+JUMP = 3                                   # what going back costs, in sounds: shorter repeats than this stay as they are
+
+
+def repeats(x, y, rown):
+    """Line the heard sounds y up with the expected sounds x, letting the reciter go back to the start of an earlier
+    word at a cost. Returns the heard positions that belong to a reading that was said again later, and the word each
+    going-back landed on."""
+    n, m = len(x), len(y)
+    starts = [i for i in range(n) if i == 0 or rown[i] != rown[i - 1]]
+    INF = 10 ** 9
+    D = [[INF] * (n + 1) for _ in range(m + 1)]
+    B = [[None] * (n + 1) for _ in range(m + 1)]
+
+    def relax(j):
+        row, back = D[j], B[j]
+        for i in range(1, n + 1):          # an expected sound that was not said
+            if row[i - 1] + 1 < row[i]:
+                row[i], back[i] = row[i - 1] + 1, ("d", i - 1)
+        best, at = INF, None               # going back to the start of an earlier word
+        for i in range(n, -1, -1):
+            if i in sset and best + JUMP < row[i]:
+                row[i], back[i] = best + JUMP, ("j", at)
+            if row[i] < best:
+                best, at = row[i], i
+        for i in range(1, n + 1):
+            if row[i - 1] + 1 < row[i]:
+                row[i], back[i] = row[i - 1] + 1, ("d", i - 1)
+
+    sset = set(starts)
+    D[0][0] = 0
+    relax(0)
+    for j in range(1, m + 1):
+        for i in range(n + 1):
+            if D[j - 1][i] + 1 < D[j][i]:                      # a heard sound that is not in the text
+                D[j][i], B[j][i] = D[j - 1][i] + 1, ("i", i)
+            if i and (c := D[j - 1][i - 1] + (x[i - 1] != y[j - 1])) < D[j][i]:
+                D[j][i], B[j][i] = c, ("m", i - 1)
+        relax(j)
+    i, j, path = n, m, []                  # walk back from the end: (kind, expected position, heard position)
+    while (i, j) != (0, 0):
+        kind, pi = B[j][i]
+        if kind in "im":
+            path.append((kind, i if kind == "i" else pi, j - 1))
+            j -= 1
+        elif kind == "j":
+            path.append(("j", i, None))
+        i = pi
+    path.reverse()
+    kept, dropped, jumps = [], set(), []
+    for kind, pos, hj in path:
+        if kind == "j":
+            for e, q in kept:
+                if e >= pos:
+                    dropped.add(q)
+            kept = [(e, q) for e, q in kept if e < pos]
+            jumps.append(rown[pos])
+        else:
+            kept.append((pos, hj))
+    return dropped, jumps
+
+
+GLIDE = {"\u064a": "\u0650\u06e6", "\u0648": "\u064f\u06e5"}     # ya after i or long i, waw after u or long u
+
+
+def weak(x, i, j, got):
+    """True for the one difference the model makes on correct recitation often enough to ignore: a ya or waw (with its
+    short vowel) going missing right after the vowel it glides out of, as in the ya of 'alladhi yuwaswisu'."""
+    return bool(not got and 1 <= j - i <= 2 and i and x[i] in GLIDE and x[i - 1] in GLIDE[x[i]]
+                and all(c in "\u064e\u064f\u0650" for c in x[i + 1:j]))
+
+
 def check(req):
     t = time.time()
     surah, a0, a1 = int(req["surah"]), int(req["fromAyah"]), int(req["toAyah"])
@@ -152,48 +261,35 @@ def check(req):
         ws += w
         ends.add(len(ws))
 
-    # An opening the reciter may have said first. Take the one that fits the heard sounds best, if any.
-    ista, basm = first.istiaatha_uthmani.split(), first.bismillah_uthmani.split()
-    openings = [("none", []), ("basmala", basm), ("istiadha", ista), ("istiadha+basmala", ista + basm)]
-    best = None
-    for name, pre in openings:
-        e = {len(pre) + x for x in ends} | {len(pre)} | ({len(ista)} if name == "istiadha+basmala" else set())
-        e.discard(len(pre) + len(ws))
-        e.discard(0)
-        d = edits(key(text_for(pre + ws, e)[0]), key(heard))
-        if best is None or d < best[0]:
-            best = (d, name, pre, e)
-    best, opening, pre, stops = best
-    n0 = len(pre)
-
-    # Stopping before the end is not a mistake. Find the last word that was said: the shortest passage that
-    # explains the heard sounds clearly better than the whole one does. Everything after it is left unchecked.
-    said, cut = len(ws), best
-    for n in range(len(ws) - 1, 0, -1):
-        d = edits(key(text_for(pre + ws[:n], {s for s in stops if s < n0 + n})[0]), key(heard))
-        if d + 2 <= cut:
-            said, cut = n, d
-    stopped_early = None
-    if said < len(ws):
-        stopped_early = {"ayah": ref[said][0], "word": ref[said][1]}
-        best, stops = cut, {s for s in stops if s < n0 + said}
-    allw = pre + ws[:said]
-
-    for w in range(1, len(allw)):          # allow a stop after any word, if it explains the sounds better
-        if w not in stops and (d := edits(key(text_for(allw, stops | {w})[0]), key(heard))) < best:
-            best, stops = d, stops | {w}
-    for w in sorted(stops):                # reading on past the end of a verse is not a mistake either
-        if w - n0 in ends and (d := edits(key(text_for(allw, stops - {w})[0]), key(heard))) < best:
-            best, stops = d, stops - {w}
-
-    ph, own = text_for(allw, stops, with_owners=True)
-    R, H = runs(ph), runs(heard)
-    x, y = [r[0] for r in R], [r[0] for r in H]
-    rown, p = [], 0                        # the word each run of expected sounds belongs to
-    for r in R:
-        rown.append(own[p])
-        p += len(r)
+    # Going back and reading a stretch again is not a mistake: the last reading of each word is the one checked.
+    # Plan the passage (opening, last word said, stops), look for repeats against that, and plan once more without them.
+    Hall = runs(heard)
+    yall = [r[0] for r in Hall]
+    keep = list(range(len(Hall)))
+    for _ in range(2):
+        hk = "".join(yall[q] for q in keep)
+        opening, pre, stops, said, stopped_early = plan(hk, ws, ends, ref, first)
+        n0 = len(pre)
+        allw = pre + ws[:said]
+        ph, own = text_for(allw, stops, with_owners=True)
+        R = runs(ph)
+        x = [r[0] for r in R]
+        rown, p = [], 0                    # the word each run of expected sounds belongs to
+        for r in R:
+            rown.append(own[p])
+            p += len(r)
+        dropped, jumps = repeats(x, yall, rown)
+        keep = [q for q in range(len(Hall)) if q not in dropped]
+        if not dropped:
+            break
+    H = [Hall[q] for q in keep]
+    y = [r[0] for r in H]
     full = ll(lp, heard)
+
+    def without(k, l, put):                # every heard sound, with the kept runs k..l swapped for the expected ones
+        a_ = keep[k] if k < len(keep) else len(Hall)
+        b_ = keep[l - 1] + 1 if l > k else a_
+        return "".join(Hall[:a_] + put + [Hall[q] for q in range(a_, b_) if q in dropped] + Hall[b_:])
 
     def where(i, j):
         idx = sorted({rown[q] for q in range(i, j)}) if j > i else [rown[min(i, len(rown) - 1)]]
@@ -209,13 +305,13 @@ def check(req):
             stopped_early = stopped_early or (where(i, i + 1)[:1] or [None])[0]
             scored.append((i, j, k, l, None))
             continue
-        g = full - ll(lp, "".join(H[:k] + R[i:j] + H[l:]))
+        g = full - ll(lp, without(k, l, R[i:j]))
         scored.append((i, j, k, l, g))
         words = where(i, j)
         findings.append({
             "expected": "".join(x[i:j]), "heard": "".join(y[k:l]),
             "context": "".join(x[max(0, i - 7):j + 5]), "margin": round(g, 1),
-            "words": words, "inOpening": not words,
+            "words": words, "inOpening": not words, "weak": weak(x, i, j, y[k:l]),
         })
     heard_for = {}                         # each word as it was heard, counting only the differences that are reported
     for i, j, k, l, g in scored:
@@ -235,6 +331,7 @@ def check(req):
         "ayahs": ayahs, "opening": opening,
         "stops": [{"ayah": ref[s - 1 - n0][0], "word": ref[s - 1 - n0][1]} for s in sorted(stops) if s - 1 >= n0],
         "stoppedEarly": stopped_early,
+        "repeats": [{"ayah": ref[q - n0][0], "word": ref[q - n0][1]} for q in jumps if q >= n0],
         "findings": findings, "heard": heard,
         "audioSeconds": round(len(audio) / 16000, 2), "modelSeconds": round(tm, 2), "seconds": round(time.time() - t, 2),
     }

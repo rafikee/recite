@@ -48,7 +48,13 @@ allowed after any word, and reading on past the end of a verse without stopping 
 used to assume a stop at every verse end, so the owner connecting An-Nas 3 to 4, 4 to 5 and 5 to 6 got the next word marked
 each time; a verse-end stop is now dropped when the sounds fit better without it). If the reciter stops before the end of the chosen passage, the check ends at the last
 word said (the shortest prefix of the passage that explains the sounds better by two edits or more), and marks
-at or after that point are saved as ignored. Sound length is ignored. An isti'adha or basmala said before the passage is recognised
+at or after that point are saved as ignored. Going back and reading a
+stretch again is not a mistake (added 2026-12-24, `repeats()` in the worker): the heard sounds are lined up with the passage with
+a going-back to the start of any earlier word allowed at a cost of 3 sounds, the last reading of each word is the one checked, and
+the earlier one is dropped; the result lists where in `repeats`. A repeat shorter than about a word still shows as a mark. One
+Muaalem difference is never reported whatever its margin (`weak()`): a ya or waw with its short vowel missing right after the vowel
+it glides out of, which the model did on the owner's correct يُوَسْوِسُ after ٱلَّذِى in three takes out of four at margins 11 to 16.
+That would also hide someone really saying وَسْوَسَ there. Sound length is ignored. An isti'adha or basmala said before the passage is recognised
 and not counted. Ignored findings are saved with their margins in each result, so the cutoff can be reviewed.
 The rules were tuned on three clips and tested on three more, all in one voice; treat changes to them as
 experiments and rerun the six clips in `~/recite-checker/clips` against `~/recite-checker/results/` first.
@@ -64,7 +70,7 @@ or ۱۲۳ (`typed()`), so nobody has to switch keyboards. An Arabic range is wri
 right-to-left text. The passage picker previews the start of the first verse and the end of the last from
 `web/public/q-<surah>.json`, one line each, fitted to the width. The result screen has a fixed bottom bar (score next
 word, done, finish later); delete is a small link below. Recording warns in the last 60 seconds of the 300 second limit.
-Self-corrections (going back and saying a phrase again) are not handled and show as mistakes.
+Going back and saying a phrase again is handled by the engine (see the rules); the page does not show where yet.
 
 **Mistake cards do not spell what was heard.** `hintsFor()` compares the expected and heard sound strings symbol by
 symbol and says each difference in words ("سمعنا «م» مكان «ر»", a vowel swapped or dropped on a letter). With three or
@@ -109,7 +115,7 @@ available (the passcode screen and About), no ads, and a full read of its terms 
 ## Not built yet
 
 Splitting long recordings at pauses (Muaalem slows sharply on long audio and the stop search is quadratic),
-handling repeats and self-corrections, and testing fast recitation and 3 to 5 minute passages.
+showing repeats on the page, and testing fast recitation and 3 to 5 minute passages.
 
 ## Deploying
 

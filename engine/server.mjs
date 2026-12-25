@@ -134,8 +134,9 @@ function combine(passage, t, m) {
   }
   for (const f of m.findings) {
     const note = { source: "muaalem", kind: "sound", expected: f.expected, heard: f.heard, margin: f.margin, context: f.context };
-    if (f.margin >= MARGIN && f.words.length) for (const w of f.words) mark(w.ayah, w.word, { ...note, expectedWord: w.expectedWord, heardWord: w.heardWord });
-    else ignored.push({ ...note, words: f.words.map(({ ayah, word }) => ({ ayah, word })), why: f.inOpening ? "in the opening, not the passage" : `margin under ${MARGIN}` });
+    if (f.margin >= MARGIN && f.words.length && !f.weak) for (const w of f.words) mark(w.ayah, w.word, { ...note, expectedWord: w.expectedWord, heardWord: w.heardWord });
+    else ignored.push({ ...note, words: f.words.map(({ ayah, word }) => ({ ayah, word })),
+      why: f.inOpening ? "in the opening, not the passage" : f.margin < MARGIN ? `margin under ${MARGIN}` : "a sound the model often misses" });
   }
   const order = new Map(m.ayahs.flatMap((a) => a.words.map((_, i) => `${a.ayah}:${i + 1}`)).map((k, i) => [k, i]));
   const end = m.stoppedEarly ? order.get(`${m.stoppedEarly.ayah}:${m.stoppedEarly.word}`) : Infinity;
@@ -177,7 +178,7 @@ async function check({ file, id, passage, save }) {
     const { mistakes, ignored } = combine(passage, t, m);
     const result = {
       id, ...passage, checkedAt: new Date().toISOString(), ayahs: m.ayahs, mistakes, ignored,
-      opening: m.opening, stops: m.stops, stoppedEarlyAt: m.stoppedEarly, lastPlace: t.lastPlace, heard: m.heard,
+      opening: m.opening, stops: m.stops, repeats: m.repeats ?? [], stoppedEarlyAt: m.stoppedEarly, lastPlace: t.lastPlace, heard: m.heard,
       timing: { audioSeconds: m.audioSeconds, tilawaSeconds: +t.seconds.toFixed(2), muaalemSeconds: m.seconds,
         totalSeconds: +((performance.now() - started) / 1000).toFixed(2) },
       engine: { margin: MARGIN, tilawa: tilawa.model.id, muaalem: "muaalem-model-v3_2 float16" },
